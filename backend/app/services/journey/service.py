@@ -745,6 +745,39 @@ async def copilot(db: AsyncSession, client_id: UUID, question: str, stage: str) 
     }
 
 
+async def copilot_general(db: AsyncSession, question: str) -> dict:
+    """General wealth management assistant without specific client context."""
+    from app.services.journey.llm import complete
+    from sqlalchemy import select, func
+    from app.models.client_data import DemoClient
+
+    # Get general book context
+    count_result = await db.execute(select(func.count()).select_from(DemoClient))
+    total_clients = count_result.scalar() or 0
+
+    # Build general context about the wealth management platform
+    context = (
+        f"You are a wealth management assistant helping a relationship manager. "
+        f"The RM manages a book of {total_clients} clients. "
+        f"The platform supports: client prioritization, journey stages (Engage, Discover, Recommend, Act, Service), "
+        f"portfolio analysis, SAA monitoring, product suitability checks, maker-checker workflows, "
+        f"news monitoring, and goal tracking. "
+        f"Answer questions about priorities, workflows, best practices, or general wealth management guidance."
+    )
+
+    rewritten = await complete(
+        "You are a helpful wealth management assistant. Answer the relationship manager's question clearly and concisely. "
+        "Focus on practical advice for client management, portfolio analysis, and workflow guidance.",
+        f"Context: {context}\n\nQuestion: {question}",
+        timeout_s=20,
+    )
+
+    return {
+        "text": rewritten or "I can help with client management, portfolio analysis, and workflow questions. Please ask me something specific.",
+        "source": "llm" if rewritten else "deterministic",
+    }
+
+
 async def copilot_analyze(
     db: AsyncSession,
     client_id: UUID,

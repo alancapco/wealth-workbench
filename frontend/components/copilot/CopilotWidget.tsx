@@ -46,8 +46,12 @@ export function CopilotWidget() {
         });
         response = result.data?.text || 'No response from copilot.';
       } else {
-        // General assistant without specific API
-        response = `I can help you with:\n- Client analysis and recommendations\n- Portfolio insights\n- Next actions and priorities\n\nFor detailed analysis, navigate to a client page or journey stage.`;
+        // Use general assistant endpoint (still uses LLM from .env)
+        const result = await post('/journey/copilot/general', {
+          question: userMessage.content,
+          stage: 'GENERAL', // Not used but required by schema
+        });
+        response = result.data?.text || 'No response from copilot.';
       }
 
       const assistantMessage: Message = {

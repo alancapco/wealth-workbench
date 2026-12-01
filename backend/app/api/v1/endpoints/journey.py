@@ -397,6 +397,13 @@ async def post_copilot(client_id: UUID, body: CopilotBody, db: AsyncSession = De
     return _ok(result)
 
 
+@router.post("/copilot/general")
+async def post_copilot_general(body: CopilotBody, db: AsyncSession = Depends(get_db)):
+    """General wealth management assistant without specific client context"""
+    result = await journey.copilot_general(db, body.question)
+    return _ok(result)
+
+
 @router.post("/clients/{client_id}/copilot/analyze")
 async def post_copilot_analyze(client_id: UUID, body: CopilotBody, db: AsyncSession = Depends(get_db)):
     """Proactive copilot analysis - what to do, what's missing, relevant news"""
