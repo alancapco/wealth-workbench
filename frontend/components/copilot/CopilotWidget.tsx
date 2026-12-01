@@ -2,326 +2,214 @@
 
 import React, { useState } from 'react';
 import { useCopilot } from '@/lib/copilot/CopilotContext';
-import { Card } from '@/components/ui/WorkbenchUI';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { post } from '@/lib/endpoints';
 
+interface Message {
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: Date;
+}
+
 export function CopilotWidget() {
   const { analysis, loading, error, isOpen, setIsOpen, currentClientId, currentStage } = useCopilot();
-  const [chatMode, setChatMode] = useState(false);
-  const [chatQuestion, setChatQuestion] = useState('');
-  const [chatAnswer, setChatAnswer] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [inputValue, setInputValue] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
 
   // Always show the widget
   const hasClientContext = Boolean(currentClientId);
 
-  // Minimized badge state
-  if (!isOpen) {
-    return (
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-black px-4 py-3 text-white shadow-lg hover:bg-neutral-800 transition-colors"
-        aria-label="Open Copilot"
-      >
-        <span className="text-sm font-medium">💡 Copilot</span>
-        {analysis && analysis.urgent_count > 0 && (
-          <Badge variant="destructive" className="h-5 min-w-5 text-xs">
-            {analysis.urgent_count}
-          </Badge>
-        )}
-        {loading && (
-          <span className="text-xs text-neutral-400">Analyzing...</span>
-        )}
-      </button>
-    );
-  }
+  const handleSubmit = async () => {
+    if (!inputValue.trim() || chatLoading) return;
 
-  const handleChatSubmit = async () => {
-    if (!chatQuestion.trim()) return;
+    const userMessage: Message = {
+      role: 'user',
+      content: inputValue.trim(),
+      timestamp: new Date(),
+    };
 
+    setMessages(prev => [...prev, userMessage]);
+    setInputValue('');
     setChatLoading(true);
-    setChatAnswer('');
 
     try {
-      // If we have client context, use the analyze endpoint
+      let response;
       if (currentClientId && currentStage) {
+        // Use existing copilot endpoint with client context
         const result = await post(`/journey/clients/${currentClientId}/copilot`, {
-          question: chatQuestion,
+          question: userMessage.content,
           stage: currentStage,
         });
-        setChatAnswer(result.data?.text || 'No response');
+        response = result.data?.text || 'No response from copilot.';
       } else {
-        // General assistant without client context
-        setChatAnswer('I can help you with wealth management tasks. For detailed client analysis, please navigate to a client page or journey stage.');
+        // General assistant without specific API
+        response = `I can help you with:\n- Client analysis and recommendations\n- Portfolio insights\n- Next actions and priorities\n\nFor detailed analysis, navigate to a client page or journey stage.`;
       }
+
+      const assistantMessage: Message = {
+        role: 'assistant',
+        content: response,
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, assistantMessage]);
     } catch (err: any) {
-      setChatAnswer(`Error: ${err?.message || 'Failed to get response'}`);
+      const errorMessage: Message = {
+        role: 'assistant',
+        content: `Error: ${err?.message || 'Failed to get response'}`,
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, errorMessage]);
     } finally {
       setChatLoading(false);
     }
   };
 
-  // Expanded panel state
+  if (!isOpen) {
+    return null;
+  }
+
+  // Right sidebar panel - VS Code style
   return (
-    <div className="fixed bottom-6 right-6 z-50 w-[420px] max-h-[650px] rounded-lg border border-neutral-200 bg-white shadow-2xl flex flex-col">
+    <div className="fixed top-0 right-0 h-screen w-[400px] bg-white border-l border-neutral-200 flex flex-col z-40">
       {/* Header */}
-      <div className="sticky top-0 flex items-center justify-between border-b bg-white p-4 rounded-t-lg">
-        <div className="flex-1">
-          <h3 className="font-semibold text-base">Wealth Copilot</h3>
-          {analysis && (
-            <p className="text-xs text-neutral-500 mt-0.5">
-              {analysis.client_name} · {analysis.stage}
-            </p>
-          )}
-          {!hasClientContext && (
-            <p className="text-xs text-neutral-500 mt-0.5">
-              General Assistant
-            </p>
-          )}
-        </div>
+      <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-200 bg-neutral-50">
         <div className="flex items-center gap-2">
-          {hasClientContext && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setChatMode(!chatMode)}
-              className="text-xs"
-            >
-              {chatMode ? 'Analysis' : 'Chat'}
-            </Button>
+          <span className="text-sm font-semibold">💡 Wealth Copilot</span>
+          {analysis && analysis.urgent_count > 0 && (
+            <Badge variant="destructive" className="h-5 text-xs">
+              {analysis.urgent_count}
+            </Badge>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setIsOpen(false)}
-            className="h-8 w-8 p-0"
-            aria-label="Close"
-          >
-            ✕
-          </Button>
         </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsOpen(false)}
+          className="h-7 w-7 p-0"
+        >
+          ✕
+        </Button>
       </div>
 
-      {/* Content */}
-      <ScrollArea className="flex-1 p-4">
-        {loading && (
-          <div className="flex items-center justify-center py-8 text-sm text-neutral-500">
-            <div className="animate-pulse">Analyzing client state...</div>
-          </div>
+      {/* Context indicator */}
+      <div className="px-4 py-2 bg-blue-50 border-b border-blue-100 text-xs text-blue-800">
+        {hasClientContext ? (
+          <span>📍 Context: {analysis?.client_name || 'Client'} • {analysis?.stage || currentStage}</span>
+        ) : (
+          <span>💬 General Assistant • No client selected</span>
         )}
+      </div>
 
-        {error && (
-          <div className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-800">
-            <strong>Error:</strong> {error}
-          </div>
-        )}
-
-        {/* Chat Mode */}
-        {(chatMode || !hasClientContext) && (
-          <div className="space-y-4">
-            <div className="rounded-md bg-blue-50 border border-blue-200 p-3 text-sm">
-              <div className="font-medium text-blue-900 mb-1">Ask me anything</div>
-              <div className="text-blue-800 text-xs">
-                {hasClientContext
-                  ? 'Ask questions about this client, their portfolio, or what actions to take.'
-                  : 'Ask me about wealth management, priorities, or navigate to a client page for specific analysis.'}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Textarea
-                rows={3}
-                value={chatQuestion}
-                onChange={(e) => setChatQuestion(e.target.value)}
-                placeholder={hasClientContext ? "What should I focus on with this client?" : "What should I prioritize today?"}
-                className="text-sm"
-              />
-              <Button
-                onClick={handleChatSubmit}
-                disabled={!chatQuestion.trim() || chatLoading}
-                className="w-full"
-              >
-                {chatLoading ? 'Thinking...' : 'Ask'}
-              </Button>
-            </div>
-
-            {chatAnswer && (
-              <div className="rounded-md bg-neutral-50 border border-neutral-200 p-3 text-sm">
-                <div className="font-medium text-neutral-900 mb-1">Response:</div>
-                <div className="text-neutral-700 whitespace-pre-wrap">{chatAnswer}</div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Analysis Mode */}
-        {!chatMode && hasClientContext && analysis && (
-          <div className="space-y-4">
-            {/* Current State Summary */}
-            <div className="rounded-md bg-blue-50 border border-blue-200 p-3 text-sm">
-              <div className="font-medium text-blue-900 mb-1">Current State</div>
-              <div className="text-blue-800 text-xs leading-relaxed">{analysis.current_state}</div>
-            </div>
-
-            {/* Urgent Actions */}
+      {/* Client Analysis Summary (when available) */}
+      {analysis && hasClientContext && (
+        <div className="px-4 py-3 bg-neutral-50 border-b border-neutral-200">
+          <div className="text-xs font-medium text-neutral-700 mb-1">Quick Summary</div>
+          <div className="text-xs text-neutral-600 space-y-1">
             {analysis.urgent_count > 0 && (
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <Badge variant="destructive" className="text-xs">
-                    🚨 {analysis.urgent_count} Urgent
-                  </Badge>
-                </div>
-                <div className="space-y-2">
-                  {analysis.recommendations
-                    .filter((r) => r.urgency >= 80)
-                    .slice(0, 3)
-                    .map((rec, i) => (
-                      <div
-                        key={i}
-                        className="rounded-md border-l-4 border-red-500 bg-red-50 p-2.5 text-sm"
-                      >
-                        <div className="font-medium text-red-900">{rec.title}</div>
-                        <div className="text-xs text-red-700 mt-0.5">{rec.reason}</div>
-                        {rec.action && (
-                          <div className="text-xs text-red-600 mt-1 italic">
-                            Action: {rec.action.replace(/_/g, ' ')}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                </div>
-              </div>
+              <div className="text-red-600 font-medium">🚨 {analysis.urgent_count} urgent action(s)</div>
             )}
+            {analysis.gap_count > 0 && (
+              <div>⚠️ {analysis.gap_count} item(s) need attention</div>
+            )}
+            {analysis.news_count > 0 && (
+              <div>📰 {analysis.news_count} relevant news item(s)</div>
+            )}
+          </div>
+        </div>
+      )}
 
-            {/* Profile Completeness */}
-            {analysis.completeness && (
-              <div>
-                <h4 className="font-medium text-sm mb-2">📋 Profile Status</h4>
-                <div className="rounded-md bg-neutral-50 border p-2.5 text-sm">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs text-neutral-600">Completeness</span>
-                    <span className="text-xs font-semibold">
-                      {analysis.completeness.completeness_pct}%
-                    </span>
-                  </div>
-                  <div className="w-full bg-neutral-200 rounded-full h-2">
-                    <div
-                      className={`h-2 rounded-full transition-all ${
-                        analysis.completeness.completeness_pct >= 90
-                          ? 'bg-green-500'
-                          : analysis.completeness.completeness_pct >= 50
-                          ? 'bg-yellow-500'
-                          : 'bg-red-500'
-                      }`}
-                      style={{ width: `${analysis.completeness.completeness_pct}%` }}
-                    />
-                  </div>
-                  <div className="text-xs text-neutral-500 mt-1">
-                    {analysis.completeness.complete_fields} of {analysis.completeness.total_fields} fields complete
-                  </div>
-                </div>
+      {/* Messages / Conversation */}
+      <ScrollArea className="flex-1 px-4 py-3">
+        {messages.length === 0 && (
+          <div className="text-center py-8">
+            <div className="text-neutral-400 text-sm mb-4">👋 Ask me anything</div>
+            <div className="text-xs text-neutral-500 space-y-2">
+              <div className="bg-neutral-50 rounded p-2 text-left">
+                <strong>Try asking:</strong>
+                <ul className="mt-1 space-y-1 text-neutral-600">
+                  <li>• What should I focus on today?</li>
+                  <li>• What's missing for this client?</li>
+                  <li>• Explain the urgent actions</li>
+                  <li>• What news affects this portfolio?</li>
+                </ul>
               </div>
-            )}
+            </div>
+          </div>
+        )}
 
-            {/* Gaps & Missing Items */}
-            {analysis.gaps && analysis.gaps.length > 0 && (
-              <div>
-                <h4 className="font-medium text-sm mb-2">⚠️ What's Missing</h4>
-                <div className="space-y-1.5">
-                  {analysis.gaps.slice(0, 5).map((gap, i) => (
-                    <div key={i} className="text-sm flex items-start gap-2">
-                      <span className="text-base">
-                        {gap.severity === 'HIGH' ? '❌' : gap.severity === 'MEDIUM' ? '⚠️' : '•'}
-                      </span>
-                      <span className="flex-1 text-neutral-700">{gap.description}</span>
-                    </div>
-                  ))}
-                  {analysis.gap_count > 5 && (
-                    <div className="text-xs text-neutral-500 pl-6">
-                      + {analysis.gap_count - 5} more items
-                    </div>
-                  )}
-                </div>
+        <div className="space-y-4">
+          {messages.map((msg, idx) => (
+            <div
+              key={idx}
+              className={`${
+                msg.role === 'user'
+                  ? 'bg-blue-50 border-blue-200'
+                  : 'bg-neutral-50 border-neutral-200'
+              } border rounded-lg p-3`}
+            >
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-semibold text-neutral-700">
+                  {msg.role === 'user' ? '👤 You' : '🤖 Copilot'}
+                </span>
+                <span className="text-[10px] text-neutral-400">
+                  {msg.timestamp.toLocaleTimeString()}
+                </span>
               </div>
-            )}
+              <div className="text-sm text-neutral-800 whitespace-pre-wrap">
+                {msg.content}
+              </div>
+            </div>
+          ))}
+        </div>
 
-            {/* Relevant News */}
-            {analysis.relevant_news && analysis.relevant_news.length > 0 && (
-              <div>
-                <h4 className="font-medium text-sm mb-2">
-                  📰 Relevant News
-                  <span className="text-xs text-neutral-500 ml-2">({analysis.news_source})</span>
-                </h4>
-                <div className="space-y-2">
-                  {analysis.relevant_news.slice(0, 3).map((news, i) => (
-                    <div key={i} className="rounded-md border border-neutral-200 bg-neutral-50 p-2.5 text-sm">
-                      <div className="font-medium text-neutral-900 text-xs mb-1 leading-snug">
-                        {news.title}
-                      </div>
-                      {news.content && (
-                        <div className="text-xs text-neutral-600 line-clamp-2 mb-1">
-                          {news.content}
-                        </div>
-                      )}
-                      {news.relevance_reasons && news.relevance_reasons.length > 0 && (
-                        <div className="text-xs text-blue-600 mt-1">
-                          → {news.relevance_reasons.join(', ')}
-                        </div>
-                      )}
-                      {news.url && (
-                        <a
-                          href={news.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-blue-600 hover:underline mt-1 inline-block"
-                        >
-                          Read more →
-                        </a>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Next Actions / Recommendations */}
-            {analysis.recommendations && analysis.recommendations.length > 0 && (
-              <div>
-                <h4 className="font-medium text-sm mb-2">💡 Recommended Actions</h4>
-                <div className="space-y-1.5">
-                  {analysis.recommendations
-                    .filter((r) => r.urgency < 80) // Non-urgent ones
-                    .slice(0, 4)
-                    .map((rec, i) => (
-                      <div key={i} className="text-sm flex items-start gap-2">
-                        <span className="text-neutral-500 font-medium text-xs mt-0.5">
-                          {i + 1}.
-                        </span>
-                        <div className="flex-1">
-                          <div className="text-neutral-800">{rec.title}</div>
-                          {rec.reason && (
-                            <div className="text-xs text-neutral-500 mt-0.5">{rec.reason}</div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            )}
-
-            {/* Footer - Last Updated */}
-            {analysis.analyzed_at && (
-              <div className="text-xs text-neutral-400 text-center pt-2 border-t">
-                Updated: {new Date(analysis.analyzed_at).toLocaleTimeString()}
-              </div>
-            )}
+        {chatLoading && (
+          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-3 mt-4">
+            <div className="flex items-center gap-2">
+              <div className="animate-pulse">🤖 Copilot</div>
+              <div className="text-xs text-neutral-500">Thinking...</div>
+            </div>
           </div>
         )}
       </ScrollArea>
+
+      {/* Input area at bottom */}
+      <div className="border-t border-neutral-200 bg-white p-4">
+        <div className="space-y-2">
+          <Textarea
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
+            placeholder={
+              hasClientContext
+                ? "Ask about this client..."
+                : "Ask about priorities, clients, or navigate to a client page..."
+            }
+            className="resize-none text-sm"
+            rows={3}
+          />
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-neutral-400">
+              Press Enter to send, Shift+Enter for new line
+            </span>
+            <Button
+              onClick={handleSubmit}
+              disabled={!inputValue.trim() || chatLoading}
+              size="sm"
+            >
+              Send
+            </Button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

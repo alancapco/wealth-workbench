@@ -14,11 +14,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Users, CalendarDays, Workflow, PieChart, Settings2,
   PanelLeftClose, PanelLeftOpen, Search, Menu, X, ChevronRight,
-  CircleUserRound, Activity,
+  CircleUserRound, Activity, Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { NAV_GROUPS, groupForPath, itemForPath, NavGroup } from '@/lib/navigation';
 import { useApp } from '@/lib/app-context';
+import { useCopilot } from '@/lib/copilot/CopilotContext';
 
 const GROUP_ICONS: Record<string, LucideIcon> = {
   day: LayoutDashboard,
@@ -36,6 +37,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/dashboard';
   const router = useRouter();
   const app = useApp();
+  const copilot = useCopilot();
   const activeGroup = groupForPath(pathname);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
@@ -171,8 +173,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
 
       {/* ---------------- Top bar ---------------- */}
       <header
-        className="fixed top-0 right-0 h-14 bg-white border-b border-gray-200 z-30 flex items-center gap-3 px-4 md:px-6"
-        style={{ left: 0 }}
+        className="fixed top-0 h-14 bg-white border-b border-gray-200 z-30 flex items-center gap-3 px-4 md:px-6 transition-[right] duration-200"
+        style={{ left: 0, right: copilot.isOpen ? 400 : 0 }}
       >
         <div className="hidden md:block" style={{ width: Math.max(0, offset - 24) }} />
         <button
@@ -252,6 +254,24 @@ export function AppChrome({ children }: { children: ReactNode }) {
           </div>
         ) : null}
 
+        {/* Copilot toggle button */}
+        <button
+          onClick={() => copilot.setIsOpen(!copilot.isOpen)}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-gray-100 transition-colors border border-gray-200"
+          title="Toggle Copilot"
+          aria-label="Toggle Copilot"
+        >
+          <Sparkles size={16} className={copilot.isOpen ? 'text-blue-600' : 'text-gray-600'} />
+          <span className="text-xs font-medium hidden lg:inline">
+            Copilot
+          </span>
+          {copilot.analysis && copilot.analysis.urgent_count > 0 && (
+            <span className="bg-red-500 text-white text-[10px] font-bold rounded-full h-4 min-w-4 flex items-center justify-center px-1">
+              {copilot.analysis.urgent_count}
+            </span>
+          )}
+        </button>
+
         <Link
           href="/admin/session"
           className="flex items-center gap-2 pl-3 border-l border-gray-200 shrink-0"
@@ -297,12 +317,15 @@ export function AppChrome({ children }: { children: ReactNode }) {
       {/* ---------------- Content ---------------- */}
       <main
         className="min-h-screen bg-gray-50 pt-14 transition-[padding] duration-200"
-        style={{ paddingLeft: undefined }}
+        style={{
+          paddingLeft: undefined,
+          paddingRight: copilot.isOpen ? 400 : 0,
+        }}
       >
         <div className="hidden md:block" style={{ width: 0 }} />
         <div
           className="hidden md:block fixed top-14 bottom-0 bg-gray-50 pointer-events-none -z-10"
-          style={{ left: RAIL_W, right: 0 }}
+          style={{ left: RAIL_W, right: copilot.isOpen ? 400 : 0 }}
         />
         <div className="md:pl-0" style={{ ['--chrome-offset' as any]: `${offset}px` }}>
           <div className="md:ml-[var(--chrome-offset)]">{children}</div>
