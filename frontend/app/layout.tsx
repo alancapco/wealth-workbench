@@ -3,6 +3,8 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { AppProvider } from '@/lib/app-context';
 import { AppChrome } from '@/components/AppChrome';
+import { CopilotProvider } from '@/lib/copilot/CopilotContext';
+import { CopilotWidget } from '@/components/copilot/CopilotWidget';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -16,7 +18,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className={inter.className}>
         <AppProvider>
-          <AppChrome>{children}</AppChrome>
+          <CopilotProvider>
+            <AppChrome>{children}</AppChrome>
+            <CopilotWidget />
+          </CopilotProvider>
         </AppProvider>
       </body>
     </html>

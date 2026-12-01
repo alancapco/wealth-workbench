@@ -47,9 +47,6 @@ function JourneyWorkspaceInner({ stage }: { stage: Stage }) {
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<any[]>([]);
-  const [copilotOpen, setCopilotOpen] = useState(false);
-  const [copilotQuestion, setCopilotQuestion] = useState('What should I prepare before this meeting?');
-  const [copilotAnswer, setCopilotAnswer] = useState('');
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -129,21 +126,7 @@ function JourneyWorkspaceInner({ stage }: { stage: Stage }) {
         <p className="text-sm text-neutral-500">
           Synthetic demonstration book. Figures come from the calculation engine. The model writes the words. Orders stay in the sandbox.
         </p>
-        <Button variant="secondary" onClick={() => setCopilotOpen((open) => !open)}>Ask the copilot</Button>
       </div>
-      {copilotOpen && (
-        <Card title="Wealth copilot">
-          <Textarea rows={2} value={copilotQuestion} onChange={(e) => setCopilotQuestion(e.target.value)} />
-          <Button className="mt-2" onClick={() => run(async () => {
-            const answer = await call('POST', `/journey/clients/${clientId}/copilot`, {
-              body: { question: copilotQuestion, stage: stage.toUpperCase() },
-              timeout: 28000,
-            });
-            setCopilotAnswer(`${answer.data.source}: ${answer.data.text}`);
-          })}>Ask</Button>
-          {copilotAnswer && <p className="mt-2 text-sm whitespace-pre-wrap">{copilotAnswer}</p>}
-        </Card>
-      )}
       {error && <ErrorState error={error} />}
       {busy && <Loading />}
 
