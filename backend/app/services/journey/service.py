@@ -745,6 +745,117 @@ async def copilot(db: AsyncSession, client_id: UUID, question: str, stage: str) 
     }
 
 
+async def copilot_analyze(
+    db: AsyncSession,
+    client_id: UUID,
+    stage: str,
+    page_context: dict | None = None
+) -> dict:
+    """
+    Proactive copilot analysis (not Q&A).
+
+    Analyzes client state and returns:
+    - Current state summary
+    - Identified gaps/blockers
+    - Relevant news
+    - Recommended next actions
+    - Urgency indicators
+    """
+    from app.services.copilot.intelligence import CopilotIntelligence
+    from app.services.market.market_service import market_data_service
+
+    # Get comprehensive client view
+    view = await client_360(db, client_id)
+    if view is None:
+        return {"error": "Client not found", "ok": False}
+
+    # Initialize intelligence engine
+    intel = CopilotIntelligence(db)
+
+    # Analyze client state and gaps
+    analysis = await intel.analyze_client(client_id, stage, view)
+    gaps = analysis.get("gaps", [])
+
+    # Get holdings for news matching
+    holdings = view.get("holdings", [])
+    symbols = []
+    for h in holdings[:5]:  # Top 5 holdings by allocation
+        asset_name = h.get("asset_name", "")
+        if asset_name:
+            symbols.append(asset_name)
+
+    # Fetch market news
+    news_items = []
+    news_source = "none"
+    try:
+        raw_news, news_source, cached = await market_data_service.get_market_news(
+            symbols=symbols if symbols else None,
+            limit=10
+        )
+        news_items = raw_news if raw_news else []
+    except Exception as exc:
+        logger.warning("News fetch failed in copilot_analyze: %s", exc)
+
+    # Match news to client context
+    relevant_news = await intel.match_news_to_client(client_id, news_items, view)
+
+    # Generate prioritized recommendations
+    recommendations = await intel.generate_recommendations(
+        client_id, stage, gaps, relevant_news, view
+    )
+
+    # Build state summary
+    client_name = view.get("name", "Unknown")
+    rpq_status = (view.get("investor") or {}).get("rpq_band", "Unknown")
+    objective = (view.get("financial_profile") or {}).get("investment_objective", "Not set")
+
+    saa_breaches = [row for row in view.get("saa", []) if row.get("breach")]
+    breach_summary = f"{len(saa_breaches)} SAA breach(es)" if saa_breaches else "No SAA breaches"
+
+    state_summary = (
+        f"{client_name} in {stage} stage. "
+        f"Risk profile: {rpq_status}. Objective: {objective}. "
+        f"{breach_summary}. "
+        f"Profile {analysis['completeness']['completeness_pct']:.0f}% complete."
+    )
+
+    # Count urgent items
+    urgent_count = sum(1 for r in recommendations if r.get("urgency", 0) >= 80)
+
+    return {
+        "ok": True,
+        "client_id": str(client_id),
+        "client_name": client_name,
+        "stage": stage,
+        "analyzed_at": analysis.get("analyzed_at"),
+
+        # Summary
+        "current_state": state_summary,
+
+        # Completeness
+        "completeness": analysis.get("completeness"),
+
+        # Gaps & blockers
+        "gaps": gaps,
+        "gap_count": len(gaps),
+        "urgent_count": urgent_count,
+
+        # News
+        "relevant_news": relevant_news[:5],  # Top 5 most relevant
+        "news_count": len(relevant_news),
+        "news_source": news_source,
+
+        # Recommendations (prioritized)
+        "recommendations": recommendations[:8],  # Top 8
+
+        # Urgency
+        "urgency_score": analysis.get("urgency_score", 0),
+
+        # Metadata
+        "source": "copilot_intelligence",
+    }
+
+
 async def shortlist(db: AsyncSession, client_id: UUID, query: str | None = None) -> dict | None:
     client = await _client(db, client_id)
     if client is None:

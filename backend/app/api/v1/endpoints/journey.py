@@ -397,6 +397,15 @@ async def post_copilot(client_id: UUID, body: CopilotBody, db: AsyncSession = De
     return _ok(result)
 
 
+@router.post("/clients/{client_id}/copilot/analyze")
+async def post_copilot_analyze(client_id: UUID, body: CopilotBody, db: AsyncSession = Depends(get_db)):
+    """Proactive copilot analysis - what to do, what's missing, relevant news"""
+    result = await journey.copilot_analyze(db, client_id, body.stage)
+    if not result.get("ok"):
+        raise HTTPException(404, result.get("error", "Analysis failed"))
+    return _ok(result)
+
+
 @router.post("/clients/{client_id}/plan")
 async def post_plan(client_id: UUID, body: PlanBody, db: AsyncSession = Depends(get_db)):
     client = await journey._client(db, client_id)
