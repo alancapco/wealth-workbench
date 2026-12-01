@@ -109,7 +109,7 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Auto-refresh when client or page changes
+  // Auto-refresh when client or page changes (for client-specific analysis)
   useEffect(() => {
     const clientId = searchParams.get('client');
     if (clientId && pathname.includes('/journey/')) {
@@ -120,8 +120,15 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
       if (clientId !== currentClientId || stage !== currentStage) {
         refresh(clientId, stage);
       }
+    } else {
+      // Clear analysis when not on a client-specific page
+      if (analysis !== null) {
+        setAnalysis(null);
+        setCurrentClientId(null);
+        setCurrentStage(null);
+      }
     }
-  }, [pathname, searchParams, refresh, currentClientId, currentStage]);
+  }, [pathname, searchParams, refresh, currentClientId, currentStage, analysis]);
 
   const value: CopilotContextValue = {
     analysis,

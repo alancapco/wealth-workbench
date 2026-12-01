@@ -232,23 +232,25 @@ export function AppChrome({ children }: { children: ReactNode }) {
           )}
         </div>
 
-        {/* Shared live client context */}
-        <div className="hidden xl:flex items-center gap-2 min-w-0">
-          <span className="text-[10px] text-gray-400 uppercase tracking-wide">Client</span>
-          <select
-            value={app.clientId}
-            onChange={(e) => app.setClientId(e.target.value)}
-            className="max-w-[170px] h-8 px-2 text-xs border border-gray-200 rounded bg-white outline-none focus:border-black truncate"
-            aria-label="Active client"
-          >
-            {app.clientOptions.length === 0 && <option value="">No clients loaded</option>}
-            {app.clientOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* Shared live client context - only show on client-specific pages */}
+        {pathname.startsWith('/clients/') || pathname.includes('/journey/') ? (
+          <div className="hidden xl:flex items-center gap-2 min-w-0">
+            <span className="text-[10px] text-gray-400 uppercase tracking-wide">Client</span>
+            <select
+              value={app.clientId}
+              onChange={(e) => app.setClientId(e.target.value)}
+              className="max-w-[170px] h-8 px-2 text-xs border border-gray-200 rounded bg-white outline-none focus:border-black truncate"
+              aria-label="Active client"
+            >
+              {app.clientOptions.length === 0 && <option value="">No clients loaded</option>}
+              {app.clientOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         <Link
           href="/admin/session"

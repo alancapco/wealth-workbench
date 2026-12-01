@@ -1,19 +1,23 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useCopilot } from '@/lib/copilot/CopilotContext';
 import { Card } from '@/components/ui/WorkbenchUI';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Textarea } from '@/components/ui/textarea';
+import { post } from '@/lib/endpoints';
 
 export function CopilotWidget() {
-  const { analysis, loading, error, isOpen, setIsOpen } = useCopilot();
+  const { analysis, loading, error, isOpen, setIsOpen, currentClientId, currentStage } = useCopilot();
+  const [chatMode, setChatMode] = useState(false);
+  const [chatQuestion, setChatQuestion] = useState('');
+  const [chatAnswer, setChatAnswer] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
 
-  // Don't show anything if no analysis and not loading
-  if (!analysis && !loading && !error) {
-    return null;
-  }
+  // Always show the widget
+  const hasClientContext = Boolean(currentClientId);
 
   // Minimized badge state
   if (!isOpen) {
@@ -36,6 +40,31 @@ export function CopilotWidget() {
     );
   }
 
+  const handleChatSubmit = async () => {
+    if (!chatQuestion.trim()) return;
+
+    setChatLoading(true);
+    setChatAnswer('');
+
+    try {
+      // If we have client context, use the analyze endpoint
+      if (currentClientId && currentStage) {
+        const result = await post(`/journey/clients/${currentClientId}/copilot`, {
+          question: chatQuestion,
+          stage: currentStage,
+        });
+        setChatAnswer(result.data?.text || 'No response');
+      } else {
+        // General assistant without client context
+        setChatAnswer('I can help you with wealth management tasks. For detailed client analysis, please navigate to a client page or journey stage.');
+      }
+    } catch (err: any) {
+      setChatAnswer(`Error: ${err?.message || 'Failed to get response'}`);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
   // Expanded panel state
   return (
     <div className="fixed bottom-6 right-6 z-50 w-[420px] max-h-[650px] rounded-lg border border-neutral-200 bg-white shadow-2xl flex flex-col">
@@ -48,16 +77,33 @@ export function CopilotWidget() {
               {analysis.client_name} · {analysis.stage}
             </p>
           )}
+          {!hasClientContext && (
+            <p className="text-xs text-neutral-500 mt-0.5">
+              General Assistant
+            </p>
+          )}
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsOpen(false)}
-          className="h-8 w-8 p-0"
-          aria-label="Close"
-        >
-          ✕
-        </Button>
+        <div className="flex items-center gap-2">
+          {hasClientContext && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setChatMode(!chatMode)}
+              className="text-xs"
+            >
+              {chatMode ? 'Analysis' : 'Chat'}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsOpen(false)}
+            className="h-8 w-8 p-0"
+            aria-label="Close"
+          >
+            ✕
+          </Button>
+        </div>
       </div>
 
       {/* Content */}
@@ -74,7 +120,46 @@ export function CopilotWidget() {
           </div>
         )}
 
-        {analysis && (
+        {/* Chat Mode */}
+        {(chatMode || !hasClientContext) && (
+          <div className="space-y-4">
+            <div className="rounded-md bg-blue-50 border border-blue-200 p-3 text-sm">
+              <div className="font-medium text-blue-900 mb-1">Ask me anything</div>
+              <div className="text-blue-800 text-xs">
+                {hasClientContext
+                  ? 'Ask questions about this client, their portfolio, or what actions to take.'
+                  : 'Ask me about wealth management, priorities, or navigate to a client page for specific analysis.'}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Textarea
+                rows={3}
+                value={chatQuestion}
+                onChange={(e) => setChatQuestion(e.target.value)}
+                placeholder={hasClientContext ? "What should I focus on with this client?" : "What should I prioritize today?"}
+                className="text-sm"
+              />
+              <Button
+                onClick={handleChatSubmit}
+                disabled={!chatQuestion.trim() || chatLoading}
+                className="w-full"
+              >
+                {chatLoading ? 'Thinking...' : 'Ask'}
+              </Button>
+            </div>
+
+            {chatAnswer && (
+              <div className="rounded-md bg-neutral-50 border border-neutral-200 p-3 text-sm">
+                <div className="font-medium text-neutral-900 mb-1">Response:</div>
+                <div className="text-neutral-700 whitespace-pre-wrap">{chatAnswer}</div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Analysis Mode */}
+        {!chatMode && hasClientContext && analysis && (
           <div className="space-y-4">
             {/* Current State Summary */}
             <div className="rounded-md bg-blue-50 border border-blue-200 p-3 text-sm">
