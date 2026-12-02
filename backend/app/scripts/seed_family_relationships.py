@@ -95,10 +95,10 @@ async def seed_family_relationships():
                 ))
                 session.add(HouseholdMembership(
                     id=uuid4(),
-                    tenant_id=sarah.tenant_id or "FIXTURE_TENANT_001",
+                    tenant_id=sarah.tenant_id,
                     household_id=wong_household.id,
                     client_id=sarah.id,
-                    role="SPOUSE",
+                    role="MEMBER",  # Role must be PRIMARY or MEMBER only
                 ))
 
                 # Bidirectional spouse relationship
