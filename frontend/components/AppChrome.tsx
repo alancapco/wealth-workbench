@@ -234,8 +234,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
           )}
         </div>
 
-        {/* Shared live client context - only show on client-specific pages */}
-        {pathname.startsWith('/clients/') || pathname.includes('/journey/') ? (
+        {/* Shared live client context - only show on client detail pages (not journey) */}
+        {pathname.startsWith('/clients/') && !pathname.includes('/journey') ? (
           <div className="hidden xl:flex items-center gap-2 min-w-0">
             <span className="text-[10px] text-gray-400 uppercase tracking-wide">Client</span>
             <select

@@ -67,6 +67,7 @@ interface CopilotContextValue {
   refresh: (clientId: string, stage: string) => Promise<void>;
   currentClientId: string | null;
   currentStage: string | null;
+  currentPage: string | null;
 }
 
 const CopilotContext = createContext<CopilotContextValue | undefined>(undefined);
@@ -78,6 +79,7 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [currentClientId, setCurrentClientId] = useState<string | null>(null);
   const [currentStage, setCurrentStage] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState<string | null>(null);
 
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -114,11 +116,18 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
     const clientId = searchParams.get('client');
     if (clientId && pathname.includes('/journey/')) {
       const pathParts = pathname.split('/journey/');
-      const stage = pathParts[1]?.split('/')[0]?.toUpperCase() || 'ENGAGE';
+      const pathSegments = pathParts[1]?.split('/').filter(Boolean) || [];
+      const stage = pathSegments[0]?.toUpperCase() || 'ENGAGE';
+      const page = pathSegments[1] || null; // e.g., 'profile', 'documents', 'holdings'
 
       // Only refresh if client or stage changed
       if (clientId !== currentClientId || stage !== currentStage) {
         refresh(clientId, stage);
+      }
+
+      // Update page tracking even if not refreshing analysis
+      if (page !== currentPage) {
+        setCurrentPage(page);
       }
     } else {
       // Clear analysis when not on a client-specific page
@@ -126,9 +135,10 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
         setAnalysis(null);
         setCurrentClientId(null);
         setCurrentStage(null);
+        setCurrentPage(null);
       }
     }
-  }, [pathname, searchParams, refresh, currentClientId, currentStage, analysis]);
+  }, [pathname, searchParams, refresh, currentClientId, currentStage, currentPage, analysis]);
 
   const value: CopilotContextValue = {
     analysis,
@@ -139,6 +149,7 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
     refresh,
     currentClientId,
     currentStage,
+    currentPage,
   };
 
   return (

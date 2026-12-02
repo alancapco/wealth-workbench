@@ -18,7 +18,7 @@ const http = axios.create({
   baseURL: `${API_BASE}${API_PREFIX}`,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true,
-  timeout: 20000,
+  timeout: 45000, // Increased for LLM-backed operations
 });
 
 export class ApiError extends Error {

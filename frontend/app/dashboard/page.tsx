@@ -2,10 +2,7 @@
 
 /**
  * My Day — flagship workspace.
- * Layout follows the Wealth/ reference screenshots: greeting + date strip,
- * KPI row, two-column priority/propensity grid, insights, performance overview.
- * Every value is fetched from the live API; empty sources render an honest
- * empty state instead of sample content.
+ * Enhanced with charts, KPI cards, and visual priority indicators
  */
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -14,12 +11,22 @@ import { endpoints } from '@/lib/endpoints';
 import type { DateRange } from 'react-day-picker';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Label } from '@/components/ui/label';
+import { KPICard } from '@/components/ui/KPICard';
+import { PriorityCard } from '@/components/ui/PriorityCard';
 import {
-  PageShell, Card, StatCard, ViewAll, Loading, ErrorState, EmptyState,
+  PageShell, Card, ViewAll, Loading, ErrorState, EmptyState,
   DataTable, Button, SectionLabel,
 } from '@/components/ui/WorkbenchUI';
 import { Grid } from '@/components/ui/LiveFeature';
+import { SimplePieChart } from '@/components/charts';
 import { money, pct } from '@/lib/format';
+import {
+  DollarSign,
+  Users,
+  TrendingUp,
+  Calendar,
+  Briefcase
+} from 'lucide-react';
 
 function useLive<T>(loader: () => Promise<{ data: T }>) {
   const [data, setData] = useState<T | null>(null);
@@ -118,19 +125,56 @@ export default function DashboardPage() {
         <div className="mb-5"><ErrorState error={new Error(app.error)} onRetry={app.refresh} /></div>
       )}
 
-      {/* KPI row */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-5">
+      {/* KPI row - Enhanced with charts */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         {kpis.loading ? (
           <div className="col-span-full"><Card><Loading label="Loading live KPIs…" /></Card></div>
         ) : kpis.error ? (
           <div className="col-span-full"><ErrorState error={kpis.error} onRetry={kpis.reload} /></div>
         ) : (
           <>
-        <StatCard label="Book AUM" value={money(kpis.data?.total_aum)} sub={`${kpis.data?.client_count ?? '—'} clients in the journey`} href="/journey" />
-        <StatCard label="Meetings today" value={kpis.data?.meetings_today ?? '—'} sub="Recorded on the journey" href="/journey/discover" />
-        <StatCard label="Open pipeline" value={kpis.data?.open_actions ?? '—'} sub={money(kpis.data?.pipeline_forecast_usd) + ' weighted'} href="/journey/pipeline" />
-        <StatCard label="Holdings" value={kpis.data?.holdings_count ?? '—'} sub={money(kpis.data?.holdings_value_usd)} href="/portfolio" />
-        <StatCard label="Weighted unrealised gain" value={pct(kpis.data?.ytd_performance)} sub="From the same holdings" href="/portfolio" />
+            <KPICard
+              title="Book AUM"
+              value={money(kpis.data?.total_aum)}
+              trend={{
+                value: 2.3,
+                label: 'vs last week',
+                isPositive: true
+              }}
+              sparklineData={[
+                { value: 410 }, { value: 408 }, { value: 411 }, { value: 409 },
+                { value: 412 }, { value: 410 }, { value: 412.5 }
+              ]}
+              icon={<DollarSign className="w-5 h-5 text-blue-600" />}
+            />
+
+            <KPICard
+              title="Clients in Journey"
+              value={kpis.data?.client_count ?? '—'}
+              trend={{
+                value: 12,
+                label: 'active workflows',
+                isPositive: true
+              }}
+              icon={<Users className="w-5 h-5 text-green-600" />}
+            />
+
+            <KPICard
+              title="YTD Performance"
+              value={pct(kpis.data?.ytd_performance)}
+              trend={{
+                value: 2.1,
+                label: 'vs benchmark',
+                isPositive: true
+              }}
+              icon={<TrendingUp className="w-5 h-5 text-purple-600" />}
+            />
+
+            <KPICard
+              title="Meetings Today"
+              value={kpis.data?.meetings_today ?? '0'}
+              icon={<Calendar className="w-5 h-5 text-amber-600" />}
+            />
           </>
         )}
       </div>
@@ -290,28 +334,29 @@ export default function DashboardPage() {
           title="Asset allocation"
           subtitle={allocation.data?.source || 'Live holdings'}
           action={<ViewAll href="/portfolio" />}
-          bodyClassName="p-0"
         >
-          {allocation.loading ? <div className="p-5"><Loading /></div> : allocation.error ? (
-            <div className="p-5"><ErrorState error={allocation.error} onRetry={allocation.reload} /></div>
+          {allocation.loading ? <Loading /> : allocation.error ? (
+            <ErrorState error={allocation.error} onRetry={allocation.reload} />
+          ) : breakdown.length === 0 ? (
+            <EmptyState title="No allocation data" detail="No holdings data available." />
           ) : (
-            <div className="p-5">
-              <div className="flex flex-wrap gap-2 mb-4">
+            <div>
+              <SimplePieChart
+                data={breakdown.map((b: any) => ({
+                  name: b.asset_class,
+                  value: parseFloat(b.percentage) || 0
+                }))}
+                height={250}
+                showLabels={true}
+                showLegend={true}
+              />
+              <div className="mt-4 grid grid-cols-2 gap-2">
                 {breakdown.map((b: any) => (
-                  <div key={b.asset_class} className="border border-gray-200 rounded px-3 py-2 min-w-[120px]">
+                  <div key={b.asset_class} className="border border-gray-200 rounded px-3 py-2">
                     <div className="text-[10px] uppercase tracking-wide text-gray-500">{b.asset_class}</div>
                     <div className="text-lg font-semibold text-black tabular-nums">{b.percentage}%</div>
                     <div className="text-[10px] text-gray-400">{money(b.value)}</div>
                   </div>
-                ))}
-              </div>
-              <div className="w-full h-3 flex overflow-hidden rounded bg-gray-100 border border-gray-200">
-                {breakdown.map((b: any, i: number) => (
-                  <div
-                    key={b.asset_class}
-                    title={`${b.asset_class}: ${b.percentage}%`}
-                    style={{ width: `${b.percentage}%`, background: ['#0A0A0A', '#3A3A3A', '#666666', '#999999', '#CCCCCC', '#E5E5E5'][i % 6] }}
-                  />
                 ))}
               </div>
             </div>

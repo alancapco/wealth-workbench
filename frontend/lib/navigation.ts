@@ -1,9 +1,9 @@
 /**
- * Information architecture — single source of truth for the two-level nav.
+ * Information architecture — Reorganized into 3 primary workflows
  *
- * Grouping follows the RM's actual workflow: start the day → understand the
- * client → engage → prepare and execute advice → analyse the portfolio →
- * administer the platform. Each backend capability has exactly one home here.
+ * MY DAY: Daily command center with priorities, meetings, and book overview
+ * CLIENTS: Client-centric workspace with all client information in one place
+ * OPPORTUNITIES: Strategic pipeline management and market intelligence
  */
 export interface NavItem {
   href: string;
@@ -24,82 +24,47 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'day',
     label: 'My Day',
     short: 'Day',
-    description: 'Start the book',
+    description: 'Your daily command center',
     items: [
-      { href: '/dashboard', label: 'Morning digest', description: 'Priorities, pipeline and what to prepare' },
+      { href: '/dashboard', label: 'Dashboard', description: 'Book performance, priorities, and meetings today' },
+      { href: '/priorities', label: 'Priorities', description: 'Ranked action items across your book' },
     ],
   },
   {
-    id: 'book',
-    label: 'Client 360',
-    short: 'Book',
-    description: 'People, households and memory',
+    id: 'clients',
+    label: 'Clients',
+    short: 'Clients',
+    description: 'Client-centric workspace',
     items: [
-      { href: '/clients', label: 'Client book', description: 'Who you serve' },
-      { href: '/relationships', label: 'Households', description: 'Family graph and household context' },
-      { href: '/memory', label: 'Client memory', description: 'Facts the RM has accepted' },
+      { href: '/clients', label: 'Client List', description: 'All clients with quick metrics' },
+      { href: '/journey', label: 'Journey', description: 'Client workflows and stages' },
+      { href: '/meetings', label: 'Meetings', description: 'Meeting studio with AI assistance' },
+      { href: '/relationships', label: 'Relationships', description: 'Family and household graphs' },
     ],
   },
   {
-    id: 'journey',
-    label: 'Wealth Journey',
-    short: 'Journey',
-    description: 'Engage, discover, recommend, act, service',
+    id: 'opportunities',
+    label: 'Opportunities',
+    short: 'Opportunities',
+    description: 'Strategic pipeline and market intelligence',
     items: [
-      { href: '/journey', label: 'Engage', description: 'Prioritised leads and the AI meeting brief' },
-      { href: '/journey/pipeline', label: 'Pipeline', description: 'Opportunity board' },
-      { href: '/journey/discover', label: 'Discover', description: 'Profile, goals and the knowledge graph' },
-      { href: '/journey/recommend', label: 'Recommend', description: 'Planner, shortlist, pitch and policy' },
-      { href: '/journey/act', label: 'Act', description: 'Cart, signature and sandbox hand-off' },
-      { href: '/journey/approvals', label: 'Approvals', description: 'A different person checks the cart' },
-      { href: '/journey/service', label: 'Service', description: 'Drift, nudges and rebalancing' },
+      { href: '/pipeline', label: 'Pipeline', description: 'Opportunity board across all clients' },
+      { href: '/market', label: 'Market Intelligence', description: 'Market data, CIO views, and research' },
+      { href: '/portfolio', label: 'Book Analytics', description: 'Aggregate portfolio analysis' },
     ],
   },
   {
-    id: 'studio',
-    label: 'AI Meeting Studio',
-    short: 'Studio',
-    description: 'Summarise a meeting and accept profile changes',
+    id: 'settings',
+    label: 'Settings',
+    short: 'Settings',
+    description: 'Configuration and admin tools',
     items: [
-      { href: '/meetings', label: 'Meeting studio', description: 'Transcript, summary, diffs and follow-up' },
-    ],
-  },
-  {
-    id: 'market',
-    label: 'Market and CIO',
-    short: 'Market',
-    description: 'Holdings, peers and the house view',
-    items: [
-      { href: '/portfolio', label: 'Portfolio', description: 'Holdings and asset-class breakdown' },
-      { href: '/portfolio/future-planner', label: 'Future planner', description: 'Deterministic projection with an AI narrative' },
-      { href: '/portfolio/currency', label: 'Currency', description: 'Currency exposure' },
-      { href: '/portfolio/investors-like-me', label: 'Investors like me', description: 'Peer allocation' },
-      { href: '/market', label: 'Market data', description: 'Quotes, news and signals' },
-    ],
-  },
-  {
-    id: 'inspector',
-    label: 'Platform and API inspector',
-    short: 'Admin',
-    description: 'Existing operator screens, kept available',
-    items: [
-      { href: '/priorities', label: 'Priority book', description: 'Pin, snooze and dismiss' },
-      { href: '/calendar', label: 'Calendar', description: 'Meetings and resolutions' },
-      { href: '/capture', label: 'Capture API', description: 'Consent and capture session calls' },
-      { href: '/messages', label: 'Messages', description: 'Draft messages' },
-      { href: '/workflows', label: 'Workflows', description: 'Workflow instances' },
-      { href: '/briefs', label: 'Brief archive', description: 'Stored client briefs' },
-      { href: '/advice', label: 'Product API', description: 'Suitability lookups' },
-      { href: '/shariah', label: 'Shariah API', description: 'Screening lookups' },
-      { href: '/actions', label: 'Actions API', description: 'Authorise and execute' },
-      { href: '/admin', label: 'Decision gates', description: 'Capability switches' },
-      { href: '/admin/audit', label: 'Audit trail', description: 'Change log' },
-      { href: '/admin/telemetry', label: 'Telemetry', description: 'Activity volumes' },
-      { href: '/admin/artifacts', label: 'Artifacts', description: 'Document history' },
-      { href: '/admin/skills', label: 'Skill registry', description: 'Workflow skills' },
+      { href: '/memory', label: 'Client Memory', description: 'Facts and insights' },
+      { href: '/calendar', label: 'Calendar', description: 'Meetings and schedules' },
+      { href: '/journey/approvals', label: 'Approvals', description: 'Review and approve orders' },
+      { href: '/admin', label: 'Administration', description: 'System configuration' },
+      { href: '/admin/audit', label: 'Audit Trail', description: 'Activity logs' },
       { href: '/admin/session', label: 'Session', description: 'Sign-in and access' },
-      { href: '/admin/catalogue', label: 'Developer reference', description: 'Operator lookup' },
-      { href: '/ui-kit', label: 'UI kit', description: 'Component gallery' },
     ],
   },
 ];

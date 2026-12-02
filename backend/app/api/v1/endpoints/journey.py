@@ -129,6 +129,7 @@ class ApplyMeetingBody(BaseModel):
 class CopilotBody(BaseModel):
     question: str
     stage: str = "ENGAGE"
+    page: str | None = None
 
 
 class PlanBody(BaseModel):
@@ -391,7 +392,7 @@ async def post_apply_meeting(client_id: UUID, meeting_id: UUID, body: ApplyMeeti
 
 @router.post("/clients/{client_id}/copilot")
 async def post_copilot(client_id: UUID, body: CopilotBody, db: AsyncSession = Depends(get_db)):
-    result = await journey.copilot(db, client_id, body.question, body.stage)
+    result = await journey.copilot(db, client_id, body.question, body.stage, body.page)
     if result is None:
         raise HTTPException(404, "Client not found")
     return _ok(result)
@@ -410,6 +411,15 @@ async def post_copilot_analyze(client_id: UUID, body: CopilotBody, db: AsyncSess
     result = await journey.copilot_analyze(db, client_id, body.stage)
     if not result.get("ok"):
         raise HTTPException(404, result.get("error", "Analysis failed"))
+    return _ok(result)
+
+
+@router.get("/clients/{client_id}/stage-completion")
+async def get_stage_completion(client_id: UUID, stage: str, db: AsyncSession = Depends(get_db)):
+    """Get stage completion status - what's done, what's missing, can we proceed"""
+    result = await journey.get_stage_completion(db, client_id, stage.upper())
+    if result is None:
+        raise HTTPException(404, "Client not found")
     return _ok(result)
 
 

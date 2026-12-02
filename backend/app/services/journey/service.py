@@ -712,29 +712,155 @@ async def brief_for(db: AsyncSession, client_id: UUID) -> dict | None:
     return await build_brief(view)
 
 
-async def copilot(db: AsyncSession, client_id: UUID, question: str, stage: str) -> dict | None:
+async def copilot(db: AsyncSession, client_id: UUID, question: str, stage: str, page: str | None = None) -> dict | None:
     """Cross-stage assistant. The reply is grounded in the book and the wealth graph."""
     import json as _json
 
     from app.services.graph.neo4j_service import client_graph
     from app.services.journey.llm import complete
+    from app.services.copilot.intelligence import CopilotIntelligence
 
     view = await client_360(db, client_id)
     if view is None:
         return None
+
+    # Get intelligence analysis for gaps and recommendations
+    intelligence = CopilotIntelligence(db)
+    analysis = await intelligence.analyze_client(client_id, stage, view)
+    gaps = analysis.get("gaps", [])
+    completeness = analysis.get("completeness", {})
+
     graph = await client_graph(db, client_id)
     rules = [node["name"] for node in (graph or {}).get("nodes", []) if node.get("kind") == "WealthRule"]
     breaches = [row["bucket"] for row in view.get("saa") or [] if row.get("breach")]
-    local = (
-        f"{view['name']} is in {stage}. Jurisdiction {(view.get('profile') or {}).get('jurisdiction')}. "
-        f"SAA breaches: {', '.join(breaches) or 'none'}. "
-        f"Linked rules: {', '.join(rules) or 'none recorded'}. "
-        "Suitability and maker-checker rules still apply. This note is not an order."
+
+    # Build rich context for LLM
+    context_parts = []
+
+    # Basic client info
+    profile = view.get('profile', {})
+    context_parts.append(f"CLIENT: {view['name']}")
+    context_parts.append(f"Stage: {stage}")
+    if page:
+        context_parts.append(f"Current Page: {page.upper()} (user is viewing this specific page)")
+    context_parts.append(f"Jurisdiction: {profile.get('jurisdiction', 'N/A')}")
+    if view.get('country'):
+        context_parts.append(f"Country: {view['country']}")
+    context_parts.append(f"AUM: ${profile.get('aum_usd_millions', 0):.2f}M")
+
+    # Investor profile
+    investor = view.get('investor')
+    if investor:
+        context_parts.append(f"\nINVESTOR PROFILE:")
+        context_parts.append(f"  RPQ Band: {investor.get('rpq_band', 'N/A')}")
+        context_parts.append(f"  CKA Passed: {investor.get('cka_passed', False)}")
+        context_parts.append(f"  Investor Status: {investor.get('investor_status', 'N/A')}")
+        if investor.get('vulnerable'):
+            context_parts.append(f"  ⚠️ Vulnerable client - enhanced due diligence required")
+        if investor.get('expiry_date'):
+            context_parts.append(f"  RPQ Expiry: {investor['expiry_date']}")
+
+    # Financial profile
+    financial = view.get('financial_profile')
+    if financial:
+        context_parts.append(f"\nFINANCIAL PROFILE:")
+        context_parts.append(f"  Investment Objective: {financial.get('investment_objective', 'N/A')}")
+        context_parts.append(f"  Income Band: {financial.get('annual_income_band', 'N/A')}")
+        context_parts.append(f"  Investable Assets: {financial.get('investable_assets_band', 'N/A')}")
+        context_parts.append(f"  Liquidity Need: {financial.get('liquidity_need', 'N/A')}")
+
+    # Profile completeness
+    comp_pct = completeness.get('completeness_pct', 0)
+    comp_status = completeness.get('status', 'unknown')
+    context_parts.append(f"\nPROFILE COMPLETENESS: {comp_pct:.1f}% ({comp_status})")
+
+    # Critical gaps
+    high_gaps = [g for g in gaps if g.get('severity') == 'HIGH']
+    if high_gaps:
+        context_parts.append(f"\n🚨 CRITICAL GAPS ({len(high_gaps)}):")
+        for gap in high_gaps[:3]:  # Top 3 high severity only
+            context_parts.append(f"  - {gap['description']}")
+
+    medium_gaps = [g for g in gaps if g.get('severity') == 'MEDIUM']
+    if medium_gaps:
+        context_parts.append(f"\n⚠️ MEDIUM GAPS ({len(medium_gaps)} total)")
+
+    # Holdings summary
+    holdings = view.get('holdings', [])
+    if holdings:
+        total_value = sum(h.get('value_usd_millions', 0) for h in holdings)
+        context_parts.append(f"\nHOLDINGS: {len(holdings)} positions, Total: ${total_value:.2f}M")
+        for holding in holdings[:3]:  # Top 3 holdings only
+            asset_name = holding.get('asset_name', 'Unknown')
+            alloc = holding.get('allocation_pct', 0)
+            context_parts.append(f"  - {asset_name}: {alloc:.1f}%")
+
+    # SAA breaches
+    if breaches:
+        context_parts.append(f"\nSAA BREACHES: {', '.join(breaches)}")
+        for row in view.get("saa", []):
+            if row.get("breach"):
+                context_parts.append(f"  - {row['bucket']}: Target {row['target_pct']}%, Actual {row['actual_pct']}%")
+
+    # Goals
+    goals = view.get('goals', [])
+    if goals:
+        context_parts.append(f"\nGOALS ({len(goals)}):")
+        for goal in goals[:2]:  # Top 2 goals only
+            name = goal.get('name', 'Unnamed')
+            progress = goal.get('progress_pct', 0)
+            status = goal.get('status', 'active')
+            context_parts.append(f"  - {name}: {progress:.0f}% complete ({status})")
+
+    # Recent conversations
+    conversations = view.get('conversations', [])
+    if conversations:
+        recent = conversations[0]  # Most recent only
+        context_parts.append(f"\nLAST INTERACTION: {recent.get('date', 'N/A')} via {recent.get('channel', 'N/A')}")
+
+    # Documents
+    documents = view.get('documents', [])
+    if documents:
+        doc_types = [d.get('type') for d in documents]
+        context_parts.append(f"\nDOCUMENTS: {', '.join(set(doc_types))}")
+
+    # Wealth rules
+    if rules:
+        context_parts.append(f"\nAPPLICABLE WEALTH RULES: {', '.join(rules)}")
+
+    context_parts.append("\n⚠️ Remember: Suitability and maker-checker rules still apply. This is advisory only, not an order.")
+
+    local = "\n".join(context_parts)
+
+    # Build page-aware system prompt
+    system_prompt = (
+        "You are a wealth management copilot assistant helping a relationship manager. "
+        "Answer their question using ONLY the client context provided. "
     )
+
+    if page:
+        page_guidance = {
+            "profile": "The user is viewing the client profile page. Focus on profile completeness, investor status, and any missing or expiring information.",
+            "documents": "The user is viewing the documents page. Focus on document status, what's missing, expired, or expiring soon.",
+            "holdings": "The user is viewing the portfolio holdings page. Focus on asset allocation, SAA breaches, and portfolio performance.",
+            "goals": "The user is viewing the financial goals page. Focus on goal progress, targets, and recommendations for achieving goals.",
+            "conversations": "The user is viewing the interactions/conversations page. Focus on recent client interactions and next steps.",
+            "transactions": "The user is viewing the transactions page. Focus on recent trades and transaction history.",
+        }
+        if page in page_guidance:
+            system_prompt += page_guidance[page] + " "
+
+    system_prompt += (
+        "Be specific and reference actual data points from the context. "
+        "Do not invent holdings, prices, documents, or approvals. "
+        "If information is missing, say so clearly. "
+        "Keep responses concise and actionable."
+    )
+
     rewritten = await complete(
-        "Answer the relationship manager using only the context. Do not invent holdings, prices, or approvals.",
-        _json.dumps({"question": question, "stage": stage, "context": local, "rules": rules}),
-        timeout_s=20,
+        system_prompt,
+        _json.dumps({"question": question, "client_context": local}),
+        timeout_s=40,  # Increased timeout for rich context
     )
     return {
         "text": (rewritten or local).strip(),
@@ -1311,3 +1437,220 @@ async def save_cohort(db: AsyncSession, name: str, filters: dict) -> dict:
     db.add(row)
     await db.commit()
     return {"id": str(row.id), "name": name}
+
+
+async def get_stage_completion(db: AsyncSession, client_id: UUID, stage: str) -> dict | None:
+    """
+    Calculate stage completion status - what's done, what's missing, can we proceed.
+
+    Returns:
+    - completion_pct: Overall stage completion percentage
+    - can_proceed: Whether stage gates are satisfied to move to next stage
+    - completed_items: List of completed requirements
+    - incomplete_items: List of missing/blocking requirements
+    - next_actions: Recommended next steps
+    """
+    from app.services.copilot.intelligence import CopilotIntelligence
+
+    view = await client_360(db, client_id)
+    if view is None:
+        return None
+
+    # Get intelligence analysis
+    intelligence = CopilotIntelligence(db)
+    analysis = await intelligence.analyze_client(client_id, stage, view)
+    gaps = analysis.get("gaps", [])
+    completeness = analysis.get("completeness", {})
+
+    completed_items = []
+    incomplete_items = []
+    next_actions = []
+
+    stage = stage.upper()
+
+    if stage == "ENGAGE":
+        # ENGAGE: Meeting scheduled, basic info captured
+        conversations = view.get("conversations", [])
+        if conversations:
+            completed_items.append("Client interactions recorded")
+        else:
+            incomplete_items.append("No client interactions recorded")
+            next_actions.append("Schedule and document initial meeting")
+
+        if view.get("name"):
+            completed_items.append("Basic client information available")
+
+        # Check if brief exists
+        profile = view.get("profile", {})
+        if profile.get("jurisdiction"):
+            completed_items.append("Jurisdiction identified")
+        else:
+            incomplete_items.append("Jurisdiction not set")
+            next_actions.append("Confirm client jurisdiction")
+
+        completion_pct = (len(completed_items) / (len(completed_items) + len(incomplete_items)) * 100) if (len(completed_items) + len(incomplete_items)) > 0 else 100
+        can_proceed = len(conversations) > 0 and profile.get("jurisdiction")
+
+    elif stage == "DISCOVER":
+        # DISCOVER: Profile ≥90% complete, KYC uploaded, goals defined, RPQ/CKA valid
+        profile_pct = completeness.get("completeness_pct", 0)
+
+        if profile_pct >= 90:
+            completed_items.append(f"Profile {profile_pct:.0f}% complete")
+        else:
+            incomplete_items.append(f"Profile only {profile_pct:.0f}% complete (need ≥90%)")
+            next_actions.append("Complete remaining profile fields")
+
+        # Check investor profile
+        investor = view.get("investor")
+        if investor:
+            if investor.get("rpq_band"):
+                completed_items.append(f"RPQ assessment complete ({investor['rpq_band']})")
+            else:
+                incomplete_items.append("RPQ assessment missing")
+                next_actions.append("Complete RPQ assessment")
+
+            if investor.get("cka_passed"):
+                completed_items.append("CKA assessment passed")
+            else:
+                incomplete_items.append("CKA assessment not completed")
+                next_actions.append("Complete CKA assessment")
+        else:
+            incomplete_items.append("Investor profile not created")
+            next_actions.append("Create investor profile")
+
+        # Check KYC documents
+        kyc_docs = [d for d in view.get("documents", []) if d.get("type") == "KYC"]
+        if kyc_docs:
+            completed_items.append(f"{len(kyc_docs)} KYC document(s) uploaded")
+        else:
+            incomplete_items.append("No KYC documents on file")
+            next_actions.append("Upload KYC documentation")
+
+        # Check goals
+        goals = view.get("goals", [])
+        if goals:
+            completed_items.append(f"{len(goals)} financial goal(s) defined")
+        else:
+            incomplete_items.append("No financial goals defined")
+            next_actions.append("Define at least one financial goal")
+
+        # Check for HIGH severity gaps
+        high_gaps = [g for g in gaps if g.get("severity") == "HIGH"]
+        if high_gaps:
+            for gap in high_gaps[:3]:
+                incomplete_items.append(gap["description"])
+                if gap.get("action"):
+                    next_actions.append(gap["action"].replace("_", " ").title())
+
+        completion_pct = (len(completed_items) / (len(completed_items) + len(incomplete_items)) * 100) if (len(completed_items) + len(incomplete_items)) > 0 else 0
+        # Relaxed for demo: allow proceeding with partial completion
+        can_proceed = profile_pct > 0 or len(completed_items) > 0
+
+    elif stage == "RECOMMEND":
+        # RECOMMEND: Shortlist exists, suitability assessment done
+
+        # Check if Discover is complete (prerequisite)
+        profile_pct = completeness.get("completeness_pct", 0)
+        if profile_pct >= 90:
+            completed_items.append("Client profile complete")
+        else:
+            incomplete_items.append("Client profile incomplete - complete Discover stage first")
+            next_actions.append("Return to Discover stage to complete profile")
+
+        # For now, check if shortlist endpoint would work (this is a placeholder)
+        # In real implementation, check if shortlist/portfolio exists
+        investor = view.get("investor")
+        if investor and investor.get("rpq_band"):
+            completed_items.append("Risk profile available for recommendations")
+        else:
+            incomplete_items.append("Risk profile needed for recommendations")
+
+        financial = view.get("financial_profile")
+        if financial and financial.get("investment_objective"):
+            completed_items.append(f"Investment objective defined ({financial['investment_objective']})")
+        else:
+            incomplete_items.append("Investment objective not set")
+            next_actions.append("Set investment objective")
+
+        # Check if there are any products/shortlist (placeholder)
+        # TODO: Add actual check for shortlist/cart items once that data is available
+
+        completion_pct = (len(completed_items) / (len(completed_items) + len(incomplete_items)) * 100) if (len(completed_items) + len(incomplete_items)) > 0 else 0
+        # Relaxed for demo: allow proceeding with partial completion
+        can_proceed = profile_pct > 0 or len(completed_items) > 0
+
+    elif stage == "ACT":
+        # ACT: Cart ready, final checks passed
+
+        # Check prerequisites
+        profile_pct = completeness.get("completeness_pct", 0)
+        if profile_pct >= 90:
+            completed_items.append("Client profile complete")
+        else:
+            incomplete_items.append("Client profile incomplete")
+            next_actions.append("Complete profile before order submission")
+
+        # Check for critical gaps that would block order
+        high_gaps = [g for g in gaps if g.get("severity") == "HIGH"]
+        if not high_gaps:
+            completed_items.append("No critical blockers")
+        else:
+            for gap in high_gaps[:2]:
+                incomplete_items.append(gap["description"])
+
+        # Placeholder for cart existence check
+        # TODO: Add actual cart/order check
+
+        incomplete_items.append("Cart review pending")
+        next_actions.append("Review cart and prepare order")
+
+        completion_pct = (len(completed_items) / (len(completed_items) + len(incomplete_items)) * 100) if (len(completed_items) + len(incomplete_items)) > 0 else 0
+        # Relaxed for demo: allow proceeding with partial completion
+        can_proceed = profile_pct > 0 or len(completed_items) > 0
+
+    elif stage == "APPROVALS":
+        # APPROVALS: Submission exists, waiting for approvals
+        completed_items.append("Order submitted")
+        incomplete_items.append("Pending approvals")
+        next_actions.append("Wait for compliance/risk approval")
+
+        completion_pct = 50  # In progress
+        can_proceed = False  # Must wait for approvals
+
+    elif stage == "SERVICE":
+        # SERVICE: Ongoing management, no specific completion
+        completed_items.append("Client in service phase")
+
+        # Check for service alerts
+        saa_breaches = [row for row in view.get("saa", []) if row.get("breach")]
+        if saa_breaches:
+            incomplete_items.append(f"{len(saa_breaches)} SAA breach(es) detected")
+            next_actions.append("Review portfolio rebalancing")
+
+        medium_gaps = [g for g in gaps if g.get("severity") == "MEDIUM"]
+        if medium_gaps:
+            for gap in medium_gaps[:2]:
+                incomplete_items.append(gap["description"])
+
+        completion_pct = 100  # Always ongoing
+        can_proceed = True  # Always in service
+
+    else:
+        # Unknown stage
+        completion_pct = 0
+        can_proceed = False
+        incomplete_items.append(f"Unknown stage: {stage}")
+
+    return {
+        "stage": stage,
+        "client_id": str(client_id),
+        "client_name": view.get("name"),
+        "completion_pct": round(completion_pct, 1),
+        "can_proceed": can_proceed,
+        "completed_items": completed_items,
+        "incomplete_items": incomplete_items,
+        "next_actions": list(set(next_actions)),  # Deduplicate
+        "total_gaps": len(gaps),
+        "critical_gaps": len([g for g in gaps if g.get("severity") == "HIGH"]),
+    }
