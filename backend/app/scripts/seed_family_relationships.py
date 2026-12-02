@@ -3,14 +3,17 @@ Seed rich family relationship data for demo clients
 
 Creates comprehensive family relationships, household groups, and connections
 as originally envisioned in the product plan.
+
+NOTE: Family tables reference 'clients' table (not demo_clients), so we need
+to ensure clients table has the data.
 """
 import asyncio
-from datetime import date
+from datetime import datetime, UTC
 from uuid import uuid4
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from app.core.config import settings
-from app.models.client_data import DemoClient
+from app.models.models import Client
 from app.models.family import FamilyRelationship, HouseholdGroup, HouseholdMembership
 
 ASYNC_DATABASE_URL = settings.DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://")
@@ -21,10 +24,10 @@ async def seed_family_relationships():
     """Seed comprehensive family relationships"""
     async with async_session_maker() as session:
         try:
-            # Get clients
-            result = await session.execute(select(DemoClient))
+            # Get clients from clients table (not demo_clients)
+            result = await session.execute(select(Client))
             clients_list = result.scalars().all()
-            clients = {f"{c.firstname} {c.lastname}": c for c in clients_list}
+            clients = {c.name: c for c in clients_list}
 
             print(f"🔗 Seeding family relationships for {len(clients)} clients...")
 
@@ -33,134 +36,104 @@ async def seed_family_relationships():
             await session.execute(delete(FamilyRelationship))
             await session.execute(delete(HouseholdGroup))
 
-            # 1. Tan Family Office - Complex multi-generational family
-            if "Tan Family Office" in clients:
-                tan_fam = clients["Tan Family Office"]
+            if len(clients) == 0:
+                print("⚠️  No clients found in clients table. Run seed_demo_data.py first.")
+                return
 
-                # Create household group
+            # 1. Tan Family Office - Complex family
+            if "Tan Family Office" in clients:
+                tan = clients["Tan Family Office"]
+
                 tan_household = HouseholdGroup(
                     id=uuid4(),
-                    tenant_id="FIXTURE_TENANT_001",
-                    name="Tan Family Office Holdings",
-                    primary_client_id=tan_fam.id,
-                    total_aum_usd=tan_fam.aum_usd_millions * 1_000_000,
-                    description="Multi-generational family office with operating companies and trusts"
+                    tenant_id=tan.tenant_id or "FIXTURE_TENANT_001",
+                    household_name="Tan Family Office Holdings",
+                    primary_contact_id=tan.id,
+                    created_by="demo-seed",
                 )
                 session.add(tan_household)
 
-                # Primary membership
                 session.add(HouseholdMembership(
+                    id=uuid4(),
+                    tenant_id=tan.tenant_id or "FIXTURE_TENANT_001",
                     household_id=tan_household.id,
-                    client_id=tan_fam.id,
-                    relationship_role="PRIMARY",
-                    ownership_pct=100.0
+                    client_id=tan.id,
+                    role="PRIMARY",
                 ))
 
-            # 2. Kenneth Wong - Spouse relationship
+            # 2. Kenneth Wong & Sarah Chen - Married couple
             if "Kenneth Wong" in clients and "Sarah Chen" in clients:
                 kenneth = clients["Kenneth Wong"]
                 sarah = clients["Sarah Chen"]
 
-                # Create household
                 wong_household = HouseholdGroup(
                     id=uuid4(),
-                    tenant_id="FIXTURE_TENANT_001",
-                    name="Wong-Chen Household",
-                    primary_client_id=kenneth.id,
-                    total_aum_usd=(kenneth.aum_usd_millions + sarah.aum_usd_millions) * 1_000_000,
-                    description="Married couple with joint financial planning"
+                    tenant_id=kenneth.tenant_id or "FIXTURE_TENANT_001",
+                    household_name="Wong-Chen Household",
+                    primary_contact_id=kenneth.id,
+                    created_by="demo-seed",
                 )
                 session.add(wong_household)
 
-                # Memberships
                 session.add(HouseholdMembership(
+                    id=uuid4(),
+                    tenant_id=kenneth.tenant_id or "FIXTURE_TENANT_001",
                     household_id=wong_household.id,
                     client_id=kenneth.id,
-                    relationship_role="PRIMARY",
-                    ownership_pct=55.0
+                    role="PRIMARY",
                 ))
                 session.add(HouseholdMembership(
+                    id=uuid4(),
+                    tenant_id=sarah.tenant_id or "FIXTURE_TENANT_001",
                     household_id=wong_household.id,
                     client_id=sarah.id,
-                    relationship_role="SPOUSE",
-                    ownership_pct=45.0
+                    role="SPOUSE",
                 ))
 
-                # Bidirectional relationship
+                # Bidirectional spouse relationship
                 session.add(FamilyRelationship(
                     id=uuid4(),
-                    tenant_id="FIXTURE_TENANT_001",
-                    client_id=kenneth.id,
-                    related_client_id=sarah.id,
+                    tenant_id=kenneth.tenant_id or "FIXTURE_TENANT_001",
+                    client_a_id=kenneth.id,
+                    client_b_id=sarah.id,
                     relationship_type="SPOUSE",
-                    is_primary_contact=True
-                ))
-                session.add(FamilyRelationship(
-                    id=uuid4(),
-                    tenant_id="FIXTURE_TENANT_001",
-                    client_id=sarah.id,
-                    related_client_id=kenneth.id,
-                    relationship_type="SPOUSE",
-                    is_primary_contact=False
+                    confirmed_by="demo-seed",
                 ))
 
-            # 3. Ahmad Rahman - Family with dependents
+            # 3. Ahmad Rahman - Family household
             if "Ahmad Rahman" in clients:
                 ahmad = clients["Ahmad Rahman"]
 
                 rahman_household = HouseholdGroup(
                     id=uuid4(),
-                    tenant_id="FIXTURE_TENANT_001",
-                    name="Rahman Family",
-                    primary_client_id=ahmad.id,
-                    total_aum_usd=ahmad.aum_usd_millions * 1_000_000,
-                    description="Family with education planning and succession needs"
+                    tenant_id=ahmad.tenant_id or "FIXTURE_TENANT_001",
+                    household_name="Rahman Family",
+                    primary_contact_id=ahmad.id,
+                    created_by="demo-seed",
                 )
                 session.add(rahman_household)
 
                 session.add(HouseholdMembership(
+                    id=uuid4(),
+                    tenant_id=ahmad.tenant_id or "FIXTURE_TENANT_001",
                     household_id=rahman_household.id,
                     client_id=ahmad.id,
-                    relationship_role="PRIMARY",
-                    ownership_pct=100.0
+                    role="PRIMARY",
                 ))
 
-            # 4. Priya Sharma & Michelle Lim - Business partners
+            # 4. Priya Sharma & Michelle Lim - Siblings relationship
             if "Priya Sharma" in clients and "Michelle Lim" in clients:
                 priya = clients["Priya Sharma"]
                 michelle = clients["Michelle Lim"]
 
-                # Business relationship
                 session.add(FamilyRelationship(
                     id=uuid4(),
-                    tenant_id="FIXTURE_TENANT_001",
-                    client_id=priya.id,
-                    related_client_id=michelle.id,
-                    relationship_type="BUSINESS_PARTNER",
-                    is_primary_contact=True,
-                    notes="Co-investors in several ventures"
-                ))
-                session.add(FamilyRelationship(
-                    id=uuid4(),
-                    tenant_id="FIXTURE_TENANT_001",
-                    client_id=michelle.id,
-                    related_client_id=priya.id,
-                    relationship_type="BUSINESS_PARTNER",
-                    is_primary_contact=False
-                ))
-
-            # 5. David Lee & Robert Tan - Professional network
-            if "David Lee" in clients and "Robert Tan" in clients:
-                david = clients["David Lee"]
-                robert = clients["Robert Tan"]
-
-                session.add(FamilyRelationship(
-                    id=uuid4(),
-                    tenant_id="FIXTURE_TENANT_001",
-                    client_id=david.id,
-                    related_client_id=robert.id,
-                    relationship_type="PROFESSIONAL",
-                    notes="Industry colleagues, tech sector"
+                    tenant_id=priya.tenant_id or "FIXTURE_TENANT_001",
+                    client_a_id=priya.id,
+                    client_b_id=michelle.id,
+                    relationship_type="SIBLING",
+                    confirmed_by="demo-seed",
+                    relationship_metadata={"note": "Professional collaboration"}
                 ))
 
             await session.commit()
