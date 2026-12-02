@@ -113,12 +113,34 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
 
   // Auto-refresh when client or page changes (for client-specific analysis)
   useEffect(() => {
-    const clientId = searchParams.get('client');
-    if (clientId && pathname.includes('/journey/')) {
-      const pathParts = pathname.split('/journey/');
-      const pathSegments = pathParts[1]?.split('/').filter(Boolean) || [];
-      const stage = pathSegments[0]?.toUpperCase() || 'ENGAGE';
-      const page = pathSegments[1] || null; // e.g., 'profile', 'documents', 'holdings'
+    let clientId: string | null = null;
+    let stage = 'ENGAGE';
+    let page: string | null = null;
+
+    // Detect client from query param (journey pages: /journey/discover?client=xxx)
+    const queryClientId = searchParams.get('client');
+
+    // Detect client from path (client workspace: /clients/[clientId])
+    const clientPathMatch = pathname.match(/\/clients\/([^\/]+)/);
+
+    // Use query param if available, otherwise path param
+    clientId = queryClientId || (clientPathMatch ? clientPathMatch[1] : null);
+
+    if (clientId) {
+      // Determine stage and page based on pathname
+      if (pathname.includes('/journey/')) {
+        // Journey pages: /journey/discover?client=xxx
+        const pathParts = pathname.split('/journey/');
+        const pathSegments = pathParts[1]?.split('/').filter(Boolean) || [];
+        stage = pathSegments[0]?.toUpperCase() || 'ENGAGE';
+        page = pathSegments[1] || null;
+      } else if (pathname.includes('/clients/')) {
+        // Client workspace: /clients/[clientId] with tabs
+        // Determine stage based on which tab might be active
+        // Default to 'OVERVIEW' for client workspace
+        stage = 'OVERVIEW';
+        page = 'workspace';
+      }
 
       // Only refresh if client or stage changed
       if (clientId !== currentClientId || stage !== currentStage) {
