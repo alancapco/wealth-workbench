@@ -181,13 +181,51 @@ async def seed_demo_clients():
 
 async def seed_journey_profiles():
     """Seed journey profiles for the demo clients"""
-    from app.services.journey.service import _seed_full_journey
+    from app.models.client_data import DemoClient
+    from app.models.journey import JourneyInvestorProfile, JourneyFinancialProfile
+    from sqlalchemy import select
+    from datetime import date, timedelta
 
     async with async_session_maker() as session:
         try:
-            await _seed_full_journey(session)
+            # Get all demo clients
+            result = await session.execute(select(DemoClient))
+            clients = result.scalars().all()
+
+            for idx, client in enumerate(clients):
+                # Create investor profile (RPQ, risk assessment)
+                expiry = date.today() + timedelta(days=180) if idx % 3 != 0 else date.today() - timedelta(days=5)
+                vulnerable = idx % 4 == 0
+
+                profile = JourneyInvestorProfile(
+                    client_id=client.id,
+                    rpq_band=client.risk_profile or "Moderate",
+                    rpq_score=70 - (idx * 5),
+                    rpq_answers={"source": "ENHANCED_DEMO_DATA"},
+                    cka_passed=not (idx % 6 == 0),
+                    car_status="CURRENT",
+                    investor_status="ACCREDITED" if (client.aum_usd_millions or 0) >= 20 else "RETAIL",
+                    accreditation_evidence="enhanced-demo" if (client.aum_usd_millions or 0) >= 20 else None,
+                    expiry_date=expiry,
+                    vulnerable=vulnerable,
+                    high_risk_segment=(idx % 5 == 0),
+                    cross_border_restricted=False,
+                )
+                session.add(profile)
+
+                # Create financial profile
+                fin_profile = JourneyFinancialProfile(
+                    client_id=client.id,
+                    annual_income_band="1M-5M" if (client.aum_usd_millions or 0) >= 30 else "500K-1M",
+                    investable_assets_band="10M+" if (client.aum_usd_millions or 0) >= 50 else "5M-10M",
+                    liquidity_need="MEDIUM",
+                    investment_objective=client.portfolio_type or "Growth",
+                    version=1,
+                )
+                session.add(fin_profile)
+
             await session.commit()
-            print("✅ Seeded journey profiles, signals, and opportunities for all clients")
+            print(f"✅ Seeded journey profiles for {len(clients)} clients")
         except Exception as e:
             print(f"⚠️  Could not seed journey profiles: {e}")
             await session.rollback()
