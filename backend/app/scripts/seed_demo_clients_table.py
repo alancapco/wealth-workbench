@@ -231,6 +231,118 @@ async def seed_journey_profiles():
             await session.rollback()
             raise
 
+async def seed_portfolio_holdings():
+    """Seed portfolio holdings for demo clients"""
+    from app.models.client_data import DemoClient, ClientPortfolioHolding
+    from sqlalchemy import select
+    from datetime import date
+    import random
+
+    # Portfolio templates matching enhanced client strategies
+    holdings_templates = {
+        "Balanced Growth": [
+            ("HSBC Holdings", "0005.HK", "EQUITY", 0.21),
+            ("DBS Bank", "D05.SI", "EQUITY", 0.18),
+            ("Singapore Govt Bond 10Y", "SG10Y", "FIXED_INCOME", 0.15),
+            ("Blackstone Real Estate", "BX-RE", "ALTERNATIVE", 0.21),
+            ("US Treasury 10Y", "US10Y", "FIXED_INCOME", 0.10),
+            ("Cash", "CASH", "CASH", 0.15),
+        ],
+        "Income Focused": [
+            ("Singapore REITs ETF", "REIT.SI", "EQUITY", 0.25),
+            ("OCBC Bank", "O39.SI", "EQUITY", 0.20),
+            ("Singapore Govt Bond 5Y", "SG5Y", "FIXED_INCOME", 0.30),
+            ("Asia High Yield Bond", "AHYB", "FIXED_INCOME", 0.17),
+            ("Cash", "CASH", "CASH", 0.08),
+        ],
+        "Shariah Capital Preservation": [
+            ("Malaysia Sukuk 5Y", "MYS5Y", "FIXED_INCOME", 0.40),
+            ("Singapore Govt Bond", "SG10Y", "FIXED_INCOME", 0.25),
+            ("Shariah Gold ETF", "SGLD", "ALTERNATIVE", 0.15),
+            ("Islamic Bank Shares", "CIMB.KL", "EQUITY", 0.12),
+            ("Cash", "CASH", "CASH", 0.08),
+        ],
+        "Multi-Asset Family Office": [
+            ("Global Equity Fund", "GEF", "EQUITY", 0.30),
+            ("Private Equity", "PE-FUND", "ALTERNATIVE", 0.25),
+            ("Real Estate Fund", "RE-FUND", "ALTERNATIVE", 0.20),
+            ("Corporate Bonds", "CORP", "FIXED_INCOME", 0.15),
+            ("Hedge Fund", "HF", "ALTERNATIVE", 0.07),
+            ("Cash", "CASH", "CASH", 0.03),
+        ],
+        "Tech-Focused Growth": [
+            ("NASDAQ 100 ETF", "QQQ", "EQUITY", 0.30),
+            ("Alibaba", "9988.HK", "EQUITY", 0.15),
+            ("Sea Limited", "SE", "EQUITY", 0.18),
+            ("Tencent", "0700.HK", "EQUITY", 0.20),
+            ("Tech Bonds", "TECH", "FIXED_INCOME", 0.10),
+            ("Cash", "CASH", "CASH", 0.07),
+        ],
+        "ESG Sustainable": [
+            ("MSCI Global ESG", "ESGU", "EQUITY", 0.25),
+            ("NextEra Energy", "NEE", "EQUITY", 0.18),
+            ("Sustainable Asia Fund", "SAF", "EQUITY", 0.20),
+            ("Green Bond Fund", "GRNB", "FIXED_INCOME", 0.22),
+            ("Singapore Govt Bond", "SG10Y", "FIXED_INCOME", 0.10),
+            ("Cash", "CASH", "CASH", 0.05),
+        ],
+        "Regional Asia": [
+            ("Hang Seng Index ETF", "HSI.HK", "EQUITY", 0.25),
+            ("Singapore STI ETF", "STI.SI", "EQUITY", 0.20),
+            ("Asia ex-Japan Fund", "AXJ", "EQUITY", 0.22),
+            ("Hong Kong Govt Bond", "HK10Y", "FIXED_INCOME", 0.18),
+            ("HSBC Holdings", "0005.HK", "EQUITY", 0.10),
+            ("Cash", "CASH", "CASH", 0.05),
+        ],
+        "Wealth Preservation": [
+            ("Singapore Govt Bond", "SG10Y", "FIXED_INCOME", 0.40),
+            ("US Treasury 10Y", "US10Y", "FIXED_INCOME", 0.25),
+            ("DBS Bank", "D05.SI", "EQUITY", 0.12),
+            ("Gold ETF", "GLD", "ALTERNATIVE", 0.08),
+            ("Money Market Fund", "MMF", "CASH", 0.15),
+        ],
+    }
+
+    async with async_session_maker() as session:
+        try:
+            result = await session.execute(select(DemoClient))
+            clients = result.scalars().all()
+
+            total_holdings = 0
+            for client in clients:
+                # Get holdings template for this client's portfolio type
+                template = holdings_templates.get(client.portfolio_type, holdings_templates["Balanced Growth"])
+
+                for asset_name, symbol, asset_class, weight in template:
+                    # Calculate values in millions
+                    value_usd_millions = client.aum_usd_millions * weight
+                    allocation_pct = weight * 100
+                    unrealized_gain_pct = random.uniform(-5, 15)  # Random gains/losses
+
+                    holding = ClientPortfolioHolding(
+                        client_id=client.id,
+                        asset_class=asset_class,
+                        asset_name=asset_name,
+                        ticker=symbol,
+                        value_usd_millions=value_usd_millions,
+                        allocation_pct=allocation_pct,
+                        unrealized_gain_pct=unrealized_gain_pct,
+                        currency="USD",
+                        is_shariah_compliant=(client.shariah_compliant and asset_class == "FIXED_INCOME"),
+                        as_of_date=date.today(),
+                    )
+                    session.add(holding)
+                    total_holdings += 1
+
+            await session.commit()
+            print(f"✅ Seeded {total_holdings} portfolio holdings for {len(clients)} clients")
+        except Exception as e:
+            print(f"⚠️  Could not seed portfolio holdings: {e}")
+            import traceback
+            traceback.print_exc()
+            await session.rollback()
+            raise
+
 async def main():
     """Main seed function"""
     print("🌱 Seeding enhanced clients into demo_clients table...")
@@ -241,10 +353,12 @@ async def main():
     try:
         await clear_demo_clients()
         await seed_demo_clients()
+        await seed_portfolio_holdings()
         await seed_journey_profiles()
         print("\n✅ Demo clients seeding complete!")
         print("\n📊 Summary:")
         print("  • 8 diverse clients in demo_clients table")
+        print("  • Portfolio holdings with varied allocations")
         print("  • Journey profiles and signals created")
         print("  • Journey system will now show enhanced clients")
         print("  • All dashboard/journey pages will use new data")
