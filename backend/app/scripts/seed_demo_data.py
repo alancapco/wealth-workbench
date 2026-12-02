@@ -108,15 +108,34 @@ async def clear_existing_data():
 
 async def seed_clients():
     """Seed demo clients - now using enhanced diverse clients"""
-    # Import the enhanced clients from seed_enhanced_data
+    # Import the enhanced clients from seed_demo_clients_table
     from app.scripts.seed_enhanced_data import ENHANCED_CLIENTS
 
+    # Convert to clients table format (matches old Client model)
+    clients_data = []
+    for ec in ENHANCED_CLIENTS:
+        client_data = {
+            "external_id": ec["external_id"],
+            "name": f"{ec['firstname']} {ec['lastname']}" if 'firstname' in ec else ec["name"],
+            "email": ec["email"],
+            "phone": ec.get("phone"),
+            "aum": ec.get("aum", 0),
+            "currency": ec.get("currency", "USD"),
+            "client_type": ec.get("client_type", "Private Wealth"),
+            "region": ec.get("region", "Singapore"),
+            "risk_profile": ec.get("risk_profile", "Moderate"),
+            "shariah_compliant": ec.get("shariah_compliant", False),
+            "is_family_office": ec.get("is_family_office", False),
+            "preferences": ec.get("preferences", {}),
+        }
+        clients_data.append(client_data)
+
     async with async_session_maker() as session:
-        for client_data in ENHANCED_CLIENTS:
+        for client_data in clients_data:
             client = Client(**client_data)
             session.add(client)
         await session.commit()
-        print(f"✅ Seeded {len(ENHANCED_CLIENTS)} enhanced clients")
+        print(f"✅ Seeded {len(clients_data)} enhanced clients into clients table")
 
 
 async def sync_family_office_entities():
