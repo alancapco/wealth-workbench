@@ -107,65 +107,16 @@ async def clear_existing_data():
             await session.rollback()
 
 async def seed_clients():
-    """Seed demo clients"""
-    clients_data = [
-        {
-            "external_id": "RM001-C001",
-            "name": "Kenneth Wong",
-            "email": "kenneth.wong@example.com",
-            "phone": "+852-9876-5432",
-            "aum": 45.2e6,
-            "currency": "HKD",
-            "client_type": "Private Wealth",
-            "region": "Hong Kong",
-            "risk_profile": "Moderate",
-            "shariah_compliant": False,
-            "preferences": {
-                "rebalancing_frequency": "quarterly",
-                "tax_optimization": "gradual_execution",
-                "last_rebalancing": "2024-10-15",
-                "suitability_expiry": "2025-08-10"
-            }
-        },
-        {
-            "external_id": "RM001-C002",
-            "name": "Ahmad Rahman",
-            "email": "ahmad.rahman@example.com",
-            "phone": "+65-9123-4567",
-            "aum": 32.8e6,
-            "currency": "SGD",
-            "client_type": "Private Wealth",
-            "region": "Singapore",
-            "risk_profile": "Conservative",
-            "shariah_compliant": True,
-            "preferences": {
-                "shariah_standard": "AAOIFI",
-                "last_zakat_calculation": "2025-03-16",
-                "hawl_start": "2024-03-16"
-            }
-        },
-        {
-            "external_id": "RM001-C003",
-            "name": "Tan Family Office",
-            "email": "tan.family@example.com",
-            "phone": "+65-6789-0123",
-            "aum": 120.5e6,
-            "currency": "SGD",
-            "client_type": "Family Office",
-            "region": "Singapore",
-            "risk_profile": "Balanced",
-            "is_family_office": True,
-            "shariah_compliant": False,
-            "family_entities": FAMILY_OFFICE_ENTITIES,
-        }
-    ]
+    """Seed demo clients - now using enhanced diverse clients"""
+    # Import the enhanced clients from seed_enhanced_data
+    from app.scripts.seed_enhanced_data import ENHANCED_CLIENTS
 
     async with async_session_maker() as session:
-        for client_data in clients_data:
+        for client_data in ENHANCED_CLIENTS:
             client = Client(**client_data)
             session.add(client)
         await session.commit()
-        print(f"✅ Seeded {len(clients_data)} clients")
+        print(f"✅ Seeded {len(ENHANCED_CLIENTS)} enhanced clients")
 
 
 async def sync_family_office_entities():
