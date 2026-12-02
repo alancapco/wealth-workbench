@@ -14,7 +14,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Users, CalendarDays, Workflow, PieChart, Settings2,
   PanelLeftClose, PanelLeftOpen, Search, Menu, X, ChevronRight,
-  CircleUserRound, Activity, Sparkles,
+  CircleUserRound, Activity, Sparkles, TrendingUp, Target, ListChecks,
+  UserCircle, GitBranch, Calendar, Network, Briefcase, LineChart,
+  BookOpen, Database, Shield, FileText, Lock,
   type LucideIcon,
 } from 'lucide-react';
 import { NAV_GROUPS, groupForPath, itemForPath, NavGroup } from '@/lib/navigation';
@@ -23,11 +25,34 @@ import { useCopilot } from '@/lib/copilot/CopilotContext';
 
 const GROUP_ICONS: Record<string, LucideIcon> = {
   day: LayoutDashboard,
-  book: Users,
-  journey: Workflow,
-  studio: CalendarDays,
-  market: PieChart,
-  inspector: Settings2,
+  clients: Users,
+  opportunities: TrendingUp,
+  settings: Settings2,
+};
+
+const ITEM_ICONS: Record<string, LucideIcon> = {
+  // My Day
+  '/dashboard': LayoutDashboard,
+  '/priorities': Target,
+
+  // Clients
+  '/clients': Users,
+  '/journey': Workflow,
+  '/meetings': Calendar,
+  '/relationships': Network,
+
+  // Opportunities
+  '/pipeline': Briefcase,
+  '/market': LineChart,
+  '/portfolio': PieChart,
+
+  // Settings
+  '/memory': Database,
+  '/calendar': Calendar,
+  '/journey/approvals': Shield,
+  '/admin': Settings2,
+  '/admin/audit': FileText,
+  '/admin/session': Lock,
 };
 
 const RAIL_W = 56;
@@ -67,23 +92,27 @@ export function AppChrome({ children }: { children: ReactNode }) {
     <nav className="space-y-0.5">
       {group.items.map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+        const Icon = ITEM_ICONS[item.href] || LayoutDashboard;
         return (
           <Link
             key={item.href}
             href={item.href}
             onClick={onNavigate}
             title={item.description}
-            className={`group block px-3 py-2 rounded border-l-2 transition-colors ${
+            className={`group flex items-start gap-3 px-3 py-2 rounded border-l-2 transition-colors ${
               isActive
                 ? 'border-black bg-gray-100 text-black'
                 : 'border-transparent text-gray-600 hover:bg-gray-50 hover:text-black'
             }`}
           >
-            <div className={`text-[13px] leading-tight ${isActive ? 'font-semibold' : 'font-medium'}`}>
-              {item.label}
-            </div>
-            <div className="text-[10px] leading-snug text-gray-400 mt-0.5 line-clamp-2">
-              {item.description}
+            <Icon size={18} className="mt-0.5 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className={`text-[13px] leading-tight ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                {item.label}
+              </div>
+              <div className="text-[10px] leading-snug text-gray-400 mt-0.5 line-clamp-2">
+                {item.description}
+              </div>
             </div>
           </Link>
         );

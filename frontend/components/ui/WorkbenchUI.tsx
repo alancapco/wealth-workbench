@@ -88,6 +88,8 @@ export function Card({
   children,
   className = '',
   bodyClassName = '',
+  maxHeight,
+  scrollable = false,
 }: {
   title?: string;
   subtitle?: string;
@@ -95,11 +97,16 @@ export function Card({
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
+  maxHeight?: string | number;
+  scrollable?: boolean;
 }) {
+  const hasMaxHeight = maxHeight || scrollable;
+  const heightValue = typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight || (scrollable ? '500px' : undefined);
+
   return (
-    <ShadcnCard className={cn('flex flex-col', className)}>
+    <ShadcnCard className={cn('flex flex-col', className, hasMaxHeight && 'max-h-full')}>
       {(title || action || subtitle) && (
-        <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 px-5 py-4">
+        <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 px-5 py-4 flex-shrink-0">
           <div className="min-w-0">
             {title && <CardTitle className="text-sm">{title}</CardTitle>}
             {subtitle && <CardDescription className="mt-0.5 text-xs">{subtitle}</CardDescription>}
@@ -107,7 +114,16 @@ export function Card({
           {action}
         </CardHeader>
       )}
-      <CardContent className={cn('flex-1 min-w-0 p-5', bodyClassName)}>{children}</CardContent>
+      <CardContent
+        className={cn(
+          'flex-1 min-w-0 p-5',
+          hasMaxHeight && 'overflow-y-auto',
+          bodyClassName
+        )}
+        style={heightValue ? { maxHeight: heightValue } : undefined}
+      >
+        {children}
+      </CardContent>
     </ShadcnCard>
   );
 }
