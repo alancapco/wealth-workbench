@@ -30,7 +30,7 @@ ENHANCED_DEMO_CLIENTS = [
         "risk_profile": "Moderate",
         "portfolio_type": "Balanced Growth",
         "shariah_compliant": False,
-        "tag": "enhanced-demo",
+        "tag": "capcodemo",
         "is_active": True,
     },
     {
@@ -47,7 +47,7 @@ ENHANCED_DEMO_CLIENTS = [
         "risk_profile": "Conservative",
         "portfolio_type": "Income Focused",
         "shariah_compliant": False,
-        "tag": "enhanced-demo",
+        "tag": "capcodemo",
         "is_active": True,
     },
     {
@@ -65,7 +65,7 @@ ENHANCED_DEMO_CLIENTS = [
         "risk_profile": "Conservative",
         "portfolio_type": "Shariah Capital Preservation",
         "shariah_compliant": True,
-        "tag": "enhanced-demo",
+        "tag": "capcodemo",
         "is_active": True,
     },
     {
@@ -84,7 +84,7 @@ ENHANCED_DEMO_CLIENTS = [
         "shariah_compliant": False,
         "family_office_name": "Tan Family Office Pte Ltd",
         "family_role": "Principal",
-        "tag": "enhanced-demo",
+        "tag": "capcodemo",
         "is_active": True,
     },
     {
@@ -101,7 +101,7 @@ ENHANCED_DEMO_CLIENTS = [
         "risk_profile": "Aggressive",
         "portfolio_type": "Tech-Focused Growth",
         "shariah_compliant": False,
-        "tag": "enhanced-demo",
+        "tag": "capcodemo",
         "is_active": True,
     },
     {
@@ -118,7 +118,7 @@ ENHANCED_DEMO_CLIENTS = [
         "risk_profile": "Moderate",
         "portfolio_type": "ESG Sustainable",
         "shariah_compliant": False,
-        "tag": "enhanced-demo",
+        "tag": "capcodemo",
         "is_active": True,
     },
     {
@@ -135,7 +135,7 @@ ENHANCED_DEMO_CLIENTS = [
         "risk_profile": "Moderate",
         "portfolio_type": "Regional Asia",
         "shariah_compliant": False,
-        "tag": "enhanced-demo",
+        "tag": "capcodemo",
         "is_active": True,
     },
     {
@@ -152,7 +152,7 @@ ENHANCED_DEMO_CLIENTS = [
         "risk_profile": "Conservative",
         "portfolio_type": "Wealth Preservation",
         "shariah_compliant": False,
-        "tag": "enhanced-demo",
+        "tag": "capcodemo",
         "is_active": True,
     }
 ]
