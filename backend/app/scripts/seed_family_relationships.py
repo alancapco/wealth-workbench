@@ -24,6 +24,17 @@ async def seed_family_relationships():
     """Seed comprehensive family relationships"""
     async with async_session_maker() as session:
         try:
+            # First, ensure ALL clients have tenant_id set (required for foreign keys)
+            result = await session.execute(select(Client).where(Client.tenant_id.is_(None)))
+            clients_without_tenant = result.scalars().all()
+
+            if clients_without_tenant:
+                print(f"⚠️  Setting tenant_id for {len(clients_without_tenant)} clients...")
+                for client in clients_without_tenant:
+                    client.tenant_id = "FIXTURE_TENANT_001"
+                await session.commit()
+                print(f"✅ All clients now have tenant_id set")
+
             # Get clients from clients table (not demo_clients)
             result = await session.execute(select(Client))
             clients_list = result.scalars().all()
