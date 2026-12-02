@@ -96,7 +96,7 @@ sequenceDiagram
   Next-->>Browser: Render UI
 ```
 
-Market quotes path (Tiger Broker removed):
+Market quotes path :
 
 ```mermaid
 flowchart LR
