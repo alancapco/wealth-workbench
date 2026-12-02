@@ -1,10 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { SimplePieChart, PerformanceLineChart } from '@/components/charts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { TrendingUp, TrendingDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, Users } from 'lucide-react';
+import { PeerComparisonPanel } from './PeerComparisonPanel';
+import { CurrencyExposureCard } from './CurrencyExposureCard';
 
 interface ClientPortfolioTabProps {
   clientId: string;
@@ -12,6 +15,8 @@ interface ClientPortfolioTabProps {
 }
 
 export function ClientPortfolioTab({ clientId, portfolioData }: ClientPortfolioTabProps) {
+  const [peerPanelOpen, setPeerPanelOpen] = useState(false);
+
   // Sample data - will be replaced with real API data
   const allocationData = [
     { name: 'Equities', value: 45 },
@@ -51,7 +56,18 @@ export function ClientPortfolioTab({ clientId, portfolioData }: ClientPortfolioT
 
       {/* Asset Allocation */}
       <Card className="p-4">
-        <h3 className="text-sm font-semibold text-gray-900 mb-3">Current Allocation</h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold text-gray-900">Current Allocation</h3>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPeerPanelOpen(true)}
+            className="gap-1 text-xs h-8"
+          >
+            <Users className="w-3 h-3" />
+            Compare
+          </Button>
+        </div>
         <SimplePieChart data={allocationData} height={250} />
       </Card>
 
@@ -85,6 +101,9 @@ export function ClientPortfolioTab({ clientId, portfolioData }: ClientPortfolioT
         </Button>
       </Card>
 
+      {/* Currency Exposure - New integrated card */}
+      <CurrencyExposureCard clientId={clientId} />
+
       {/* Top Holdings */}
       <Card className="p-4 lg:col-span-2">
         <h3 className="text-sm font-semibold text-gray-900 mb-3">Top Holdings</h3>
@@ -117,6 +136,14 @@ export function ClientPortfolioTab({ clientId, portfolioData }: ClientPortfolioT
           </table>
         </div>
       </Card>
+
+      {/* Peer Comparison Side Panel */}
+      <PeerComparisonPanel
+        clientId={clientId}
+        clientName={portfolioData?.clientName || 'Client'}
+        open={peerPanelOpen}
+        onOpenChange={setPeerPanelOpen}
+      />
     </div>
   );
 }

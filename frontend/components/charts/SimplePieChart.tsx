@@ -10,7 +10,15 @@ interface SimplePieChartProps {
   showLegend?: boolean;
 }
 
-const DEFAULT_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316'];
+const DEFAULT_COLORS = [
+  '#111827', // gray-900 - darkest
+  '#374151', // gray-700
+  '#6b7280', // gray-500
+  '#9ca3af', // gray-400
+  '#d1d5db', // gray-300
+  '#e5e7eb', // gray-200
+];
+
 
 export function SimplePieChart({
   data,

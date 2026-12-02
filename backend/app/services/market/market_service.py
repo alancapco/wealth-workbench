@@ -23,10 +23,16 @@ ALPHAVANTAGE_CACHE_SECONDS = 15 * 60
 # Alpha Vantage's free quote feed covers US listings. These Hong Kong codes
 # are the same issuers' US tickers that the quote endpoint actually returns.
 ALPHAVANTAGE_SYMBOLS = {
-    "0005.HK": "HSBC",
-    "00700.HK": "TCEHY",
-    "0700.HK": "TCEHY",
-    "700.HK": "TCEHY",
+    # Hong Kong Stock Exchange → US ADR equivalents
+    "0005.HK": "HSBC",      # HSBC Holdings
+    "00700.HK": "TCEHY",    # Tencent Holdings
+    "0700.HK": "TCEHY",     # Tencent (alternative format)
+    "700.HK": "TCEHY",      # Tencent (short format)
+    "0008.HK": "PCCW",      # PCCW Limited (US OTC: PCCWY)
+    "0001.HK": "CKHUY",     # CK Hutchison Holdings
+    "0002.HK": "CKHUY",     # CK Hutchison (alternative)
+    "0003.HK": "HKXCY",     # Hong Kong & China Gas
+    "0011.HK": "HSNGY",     # Hang Seng Bank
 }
 
 NEWS_CACHE_SECONDS = 300  # 5-minute cache for news
@@ -42,6 +48,10 @@ NEWSFILTER_SYMBOLS = {
     "0700.HK": "TCEHY",
     "00700.HK": "TCEHY",
     "700.HK": "TCEHY",
+    "0008.HK": "PCCW",
+    "0001.HK": "CKHUY",
+    "0003.HK": "HKXCY",
+    "0011.HK": "HSNGY",
     "9988.HK": "BABA",
     "09988.HK": "BABA",
 }
@@ -361,6 +371,16 @@ class MarketDataService:
             "symbol": self._av_symbol(symbol),
             "outputsize": "compact",
         })
+
+        # Check for API errors or rate limits
+        error_msg = self._av_message(payload)
+        if error_msg:
+            if "rate limit" in error_msg.lower() or "premium" in error_msg.lower():
+                logger.warning("Alpha Vantage rate limit reached: %s", error_msg)
+            else:
+                logger.error("Alpha Vantage error for %s: %s", symbol, error_msg)
+            return None
+
         series = payload.get("Time Series (Daily)")
         if not isinstance(series, dict):
             return None

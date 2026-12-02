@@ -66,8 +66,8 @@ export default function MarketPage() {
           method="POST"
           path="/market/mode"
           params={[
-            { name: 'mode', label: 'Mode', in: 'query', type: 'select', default: 'replay', options: [
-              { value: 'replay', label: 'Replay' }, { value: 'live', label: 'Live' },
+            { name: 'mode', label: 'Mode', in: 'query', type: 'select', default: 'REPLAY', options: [
+              { value: 'REPLAY', label: 'Replay' }, { value: 'LIVE', label: 'Live' },
             ] },
           ]}
           auto={false}

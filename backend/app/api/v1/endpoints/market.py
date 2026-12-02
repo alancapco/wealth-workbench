@@ -84,6 +84,25 @@ async def get_historical_data(
     """Get historical price data for charting"""
     try:
         data = await market_data_service.get_historical_data(symbol, period, limit)
+
+        # Check if data is empty and provide helpful message
+        if not data:
+            # Check if Alpha Vantage is configured
+            if not market_data_service.quotes_configured:
+                return {
+                    "symbol": symbol,
+                    "data": [],
+                    "count": 0,
+                    "message": "Market data provider not configured"
+                }
+            else:
+                return {
+                    "symbol": symbol,
+                    "data": [],
+                    "count": 0,
+                    "message": "No data available. This may be due to: (1) API rate limit reached (25 calls/day on free tier), (2) Symbol not supported, or (3) Data not available for this symbol"
+                }
+
         return {"symbol": symbol, "data": data, "count": len(data)}
     except Exception as e:
         logger.error(f"Error fetching historical data: {e}")
