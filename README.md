@@ -69,7 +69,7 @@ flowchart LR
 
 ### Request / data flow
 
-Typical authenticated read (fixture mode for local demos):
+Typical authenticated read (generated data for local demos):
 
 ```mermaid
 sequenceDiagram
