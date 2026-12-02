@@ -829,6 +829,8 @@ export function QueryPanel({
   buildPath,
   buildQuery,
   onRowClick,
+  maxHeight,
+  scrollable = true,
 }: {
   title: string;
   subtitle?: string;
@@ -851,6 +853,8 @@ export function QueryPanel({
   buildPath?: (values: Record<string, string>) => string;
   buildQuery?: (values: Record<string, string>) => Record<string, any>;
   onRowClick?: (row: any) => void;
+  maxHeight?: string | number;
+  scrollable?: boolean;
 }) {
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(params.map((p) => [p.name, p.default ?? ''])),
@@ -983,6 +987,8 @@ export function QueryPanel({
       title={title}
       subtitle={subtitle}
       bodyClassName="p-0"
+      maxHeight={maxHeight}
+      scrollable={scrollable}
       action={
         <div className="flex items-center gap-1.5">
           {action}
