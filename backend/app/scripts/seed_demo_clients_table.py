@@ -343,6 +343,58 @@ async def seed_portfolio_holdings():
             await session.rollback()
             raise
 
+async def seed_opportunities():
+    """Seed sales pipeline opportunities for demo clients"""
+    from app.models.client_data import DemoClient
+    from app.models.journey import JourneyOpportunity
+    from sqlalchemy import select
+    import random
+
+    # Opportunity templates with stages
+    opportunity_data = [
+        ("ACTIONABLE", "Portfolio Review Needed", 50000, 20),
+        ("CONTACTED_ENGAGED", "Rebalancing Discussion", 75000, 40),
+        ("DISCOVERY_RECOMMENDATION", "New Investment Opportunity", 120000, 50),
+        ("CLIENT_ACCEPTANCE", "Approved Investment Plan", 200000, 70),
+        ("TRADE_EXECUTION", "Executing Trades", 150000, 90),
+        ("SALES_REALIZED", "Completed Transaction", 100000, 100),
+    ]
+
+    async with async_session_maker() as session:
+        try:
+            result = await session.execute(select(DemoClient))
+            clients = result.scalars().all()
+
+            total_opps = 0
+            for client in clients:
+                # Each client gets 1-2 opportunities
+                num_opps = random.randint(1, 2)
+
+                for i in range(num_opps):
+                    stage, title_base, base_value, prob = random.choice(opportunity_data)
+                    value = base_value * random.uniform(0.8, 1.5)
+
+                    # Using ONLY the actual model fields
+                    opp = JourneyOpportunity(
+                        client_id=client.id,
+                        title=f"{title_base} - {client.firstname} {client.lastname}",
+                        stage=stage,
+                        source="DEMO_SEED",
+                        value_usd=value,
+                        probability_pct=prob,
+                    )
+                    session.add(opp)
+                    total_opps += 1
+
+            await session.commit()
+            print(f"✅ Seeded {total_opps} sales pipeline opportunities for {len(clients)} clients")
+        except Exception as e:
+            print(f"⚠️  Could not seed opportunities: {e}")
+            import traceback
+            traceback.print_exc()
+            await session.rollback()
+            raise
+
 async def main():
     """Main seed function"""
     print("🌱 Seeding enhanced clients into demo_clients table...")
@@ -355,11 +407,13 @@ async def main():
         await seed_demo_clients()
         await seed_portfolio_holdings()
         await seed_journey_profiles()
+        await seed_opportunities()
         print("\n✅ Demo clients seeding complete!")
         print("\n📊 Summary:")
         print("  • 8 diverse clients in demo_clients table")
         print("  • Portfolio holdings with varied allocations")
         print("  • Journey profiles and signals created")
+        print("  • Sales pipeline opportunities seeded")
         print("  • Journey system will now show enhanced clients")
         print("  • All dashboard/journey pages will use new data")
     except Exception as e:
